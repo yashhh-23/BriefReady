@@ -34,19 +34,10 @@ export function formatOutput(state: ReviewState, mode: OutputMode = state.output
   }
 
   const brief = deriveBrief(state);
-  const seenQ = new Set<string>();
-  const questions = [
-    ...deriveQuestions(state),
-    ...brief.conflictQuestions.map((text) => ({ decisionId: '', category: 'scope' as const, text, hidden: false })),
-  ]
+  // One derived list of grouped questions drives the editor, preview and clipboard.
+  const questions = deriveQuestions(state)
     .map((q) => ({ ...q, text: q.text.trim() }))
-    .filter((q) => {
-      if (q.text.length === 0) return false;
-      const key = q.text.toLowerCase();
-      if (seenQ.has(key)) return false;
-      seenQ.add(key);
-      return true;
-    });
+    .filter((q) => q.text.length > 0);
 
   if (mode === 'checklist') {
     if (brief.scopeItems.length === 0) {

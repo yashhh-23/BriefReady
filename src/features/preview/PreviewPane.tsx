@@ -27,16 +27,9 @@ export function PreviewPane() {
   const formatted = formatOutput(state, state.outputMode);
   const counts = selectDecisionCounts(state);
   const pendingFields = state.analyzedSource !== null ? selectPendingFields(state) : [];
-  const seenQ = new Set<string>();
   const questions = deriveQuestions(state)
     .map((q) => ({ ...q, text: q.text.trim() }))
-    .filter((q) => {
-      if (q.text.length === 0) return false;
-      const key = q.text.toLowerCase();
-      if (seenQ.has(key)) return false;
-      seenQ.add(key);
-      return true;
-    });
+    .filter((q) => q.text.length > 0);
   const activeMeta = OUTPUT_MODES.find((m) => m.id === state.outputMode) ?? OUTPUT_MODES[0]!;
 
   useEffect(() => {
@@ -158,7 +151,7 @@ export function PreviewPane() {
               </div>
               <ol className="output-serif-list" style={{ marginTop: 8 }}>
                 {questions.map((q) => (
-                  <li key={q.decisionId}>{q.text}</li>
+                  <li key={q.id}>{q.text}</li>
                 ))}
               </ol>
             </div>
