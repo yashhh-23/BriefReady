@@ -19,8 +19,9 @@ function categoryForField(field: string): QuestionCategory {
 
 /**
  * Reconcile verified, anchored AI candidates and gaps against existing local decisions.
- * Never mutates existing decisions, never promotes excluded/unclear items into confirmed work,
- * and stages every proposed change separately so human review remains in full control.
+ * - H03 fix: deduplicates identical incoming rows before staging.
+ * - Requires exact compatible occurrence for corroboration.
+ * - Preserves validated gap question templates (H04).
  */
 export function reconcileHybridSuggestions(args: {
   existingDecisions: readonly Decision[];
@@ -31,9 +32,10 @@ export function reconcileHybridSuggestions(args: {
 }): StagedSuggestion[] {
   const { existingDecisions, provider, anchored, gaps, runId } = args;
   const staged: StagedSuggestion[] = [];
+  const seenIncoming = new Set<string>();
+  const seenGapTopics = new Set<string>();
   let seq = 0;
 
-  // Build topic lookup for O(1) agreement/disagreement checks
   const byTopic = new Map<string, Decision[]>();
   for (const d of existingDecisions) {
     const key = topicKey(d.finding.topic);
@@ -49,10 +51,16 @@ export function reconcileHybridSuggestions(args: {
       subject: candidate.subject,
       phase: candidate.phase,
     });
+    const normVal = normalizeToken(candidate.value.replace(/\s+/g, ' ').trim());
+    // H03: dedup identical incoming rows (same topic, polarity, value, phase, span)
+    const incomingKey = `${tKey}||${candidate.polarity}||${normVal}||${span.start}:${span.end}`;
+    if (seenIncoming.has(incomingKey)) continue;
+    seenIncoming.add(incomingKey);
+
     const matches = byTopic.get(tKey) ?? [];
     const category = categoryForField(candidate.field);
 
-    // Check if an identical local finding already agrees on meaning and span
+    // Require compatible polarity, value, AND overlapping/identical span for corroboration.
     const exactMatch = matches.find((d) => {
       if (d.finding.kind === 'missing') return false;
       const samePolarity =
@@ -60,15 +68,18 @@ export function reconcileHybridSuggestions(args: {
         (candidate.polarity !== 'unclear' &&
           d.finding.kind === 'confirmed' &&
           d.finding.scope === candidate.polarity);
-      const valA = normalizeToken(candidate.value);
+      if (!samePolarity) return false;
       const valB = normalizeToken(
         d.finding.kind === 'confirmed' ? d.finding.value : d.finding.value ?? '',
       );
-      return samePolarity && (valA === valB || valB.includes(valA) || valA.includes(valB));
+      const valCompatible = normVal === valB || valB === `excluded: ${normVal}` || valB.includes(normVal);
+      const spanMatches = d.finding.refs.some(
+        (r) => r.revision === span.revision && r.start <= span.end && r.end >= span.start,
+      );
+      return valCompatible && spanMatches;
     });
 
     if (exactMatch) {
-      // Only stage corroboration if the provider isn't already recorded in provenance
       if (!exactMatch.provenance?.includes(provider)) {
         staged.push({
           id: `sug-${runId}-${++seq}`,
@@ -93,7 +104,6 @@ export function reconcileHybridSuggestions(args: {
       continue;
     }
 
-    // Disagreement with an existing local decision on the same topic -> flag unclear for review
     const conflicting = matches.find((d) => d.finding.kind === 'confirmed' && d.review !== 'dismissed');
     if (conflicting) {
       const unclearFinding: Finding = {
@@ -127,7 +137,6 @@ export function reconcileHybridSuggestions(args: {
       continue;
     }
 
-    // Brand new supported suggestion (always starts pending when applied!)
     const newFinding: Finding =
       candidate.polarity === 'unclear' || downgraded
         ? {
@@ -166,10 +175,10 @@ export function reconcileHybridSuggestions(args: {
     });
   }
 
-  // Stage model-proposed missing gaps ONLY if not already covered (confirmed, unclear, or missing)
   for (const gap of gaps) {
     const key = topicKey({ field: gap.field, subject: gap.subject, phase: gap.phase });
-    if (byTopic.has(key)) continue;
+    if (byTopic.has(key) || seenGapTopics.has(key)) continue;
+    seenGapTopics.add(key);
 
     staged.push({
       id: `sug-${runId}-${++seq}`,
@@ -180,6 +189,7 @@ export function reconcileHybridSuggestions(args: {
         topic: { field: gap.field, subject: gap.subject, phase: gap.phase },
         reason: gap.reason,
         reasonCode: 'HYBRID_GAP_SUGGESTION',
+        questionTemplate: gap.question,
       },
       category: categoryForField(gap.field),
       quote: '',

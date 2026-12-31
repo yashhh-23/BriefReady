@@ -1,5 +1,6 @@
 import { buildSourceSegments, type ProviderCandidate, type SourceSegment } from '../../../shared/analysis';
 import { getEnclosingClause, normalizeToken } from '../../domain/evidence';
+import { isGroundedInRefs } from '../../domain/invariants';
 import type { Span } from '../../domain/types';
 
 export interface AnchoredCandidate {
@@ -7,7 +8,6 @@ export interface AnchoredCandidate {
   span: Span;
   clauseSpan: Span;
   enclosingText: string;
-  /** True if the local context verifier downgraded a positive claim to unclear/excluded. */
   downgraded?: boolean;
   downgradeReason?: string;
 }
@@ -19,6 +19,7 @@ export interface RejectedCandidate {
     | 'QUOTE_NOT_FOUND'
     | 'AMBIGUOUS_DUPLICATE_QUOTE'
     | 'POLARITY_CONFLICT_NEGATED'
+    | 'UNSUPPORTED_QUOTE_VALUE'
     | 'SLICE_MISMATCH';
 }
 
@@ -31,9 +32,10 @@ const FLEXIBLE_RE = /\bno\s+rush\b|\bno\s+deadline\b|\bflexible\b/i;
 
 /**
  * Anchor provider quotes strictly inside their declared segment using exact verbatim matching.
- * Stops on a second occurrence (ambiguous duplicate) so we never highlight the wrong instance.
- * Also verifies enclosing clause polarity/qualifiers so a model can never smuggle a negated
- * or conditional phrase into confirmed included scope.
+ * - Stops on a second occurrence (ambiguous duplicate).
+ * - B03 fix: requires semantic grounding between the candidate's subject/value and the
+ *   actual quoted words / enclosing clause (e.g. rejects "Stripe checkout" anchored to "map").
+ * - Rejects positive "included" claims inside negated clauses; downgrades conditional claims.
  */
 export function anchorProviderCandidates(
   source: string,
@@ -85,7 +87,6 @@ export function anchorProviderCandidates(
       continue;
     }
 
-    // Verify exact round-trip slicing on the immutable source string.
     if (source.slice(match.start, match.end) !== candidate.quote) {
       rejected.push({ candidate, reasonCode: 'SLICE_MISMATCH' });
       continue;
@@ -96,12 +97,25 @@ export function anchorProviderCandidates(
     const clauseSpan: Span = { revision, start: clause.start, end: clause.end };
     const clauseNorm = normalizeToken(clause.text);
 
-    // Context safety gate: block positive "included" claim inside a negated clause.
+    // B03 fix: verify the quoted span ACTUALLY supports the proposed value & subject!
+    // Never accept an invented feature ("Stripe checkout") anchored to an unrelated quote ("map").
+    const valueGrounded = isGroundedInRefs(candidate.value, source, [span]);
+    const subjectGrounded =
+      candidate.subject === 'scope_item' ||
+      candidate.subject === 'project' ||
+      candidate.subject === 'design' ||
+      candidate.subject === 'currency' ||
+      isGroundedInRefs(candidate.subject.replace(/_/g, ' '), source, [span, clauseSpan]);
+
+    if (!valueGrounded || !subjectGrounded) {
+      rejected.push({ candidate, reasonCode: 'UNSUPPORTED_QUOTE_VALUE' });
+      continue;
+    }
+
     if (candidate.polarity === 'included') {
       const isIdiom = NOT_ONLY_IDIOM_RE.test(clauseNorm);
       const isFlex = FLEXIBLE_RE.test(clauseNorm);
       if (!isIdiom && !isFlex && NEGATION_CLAUSE_RE.test(clauseNorm)) {
-        // Never emit a positive task from a negated clause!
         rejected.push({ candidate, reasonCode: 'POLARITY_CONFLICT_NEGATED' });
         continue;
       }

@@ -2,18 +2,23 @@ import { normalizeToken } from '../domain/evidence';
 import { topicKey, type CandidateFinding, type ProviderId, type Span } from '../domain/types';
 
 export interface GroupedCandidate extends CandidateFinding {
-  /** True if multiple incompatible confirmed values appeared for the same (field, subject, phase). */
   competingValues?: boolean;
+  polarityConflict?: boolean;
 }
 
 function spanKey(s: Span): string {
   return `${s.revision}:${s.start}:${s.end}`;
 }
 
+function subjectPhaseKey(item: CandidateFinding): string {
+  return `${normalizeToken(item.topic.subject)}|${item.topic.phase}`;
+}
+
 /**
- * Group and deduplicate candidates by composite topic key (field, subject, phase).
- * Uses a Map + Set<spanKey> per group so duplicate merging runs in expected O(k + r)
- * rather than O(r^2) cloning and linear scanning.
+ * Group and deduplicate candidates in expected O(k + r) using Map + Set<spanKey>.
+ * - B02 fix: detects opposite included/excluded claims for the SAME subject & phase
+ *   (e.g. "No map. Include a map.") and downgrades BOTH to `unclear` with `polarityConflict: true`.
+ * - H12 fix: neutral client-facing question templates (no internal "pair to dispute" instructions).
  */
 export function groupCandidates(candidates: CandidateFinding[]): GroupedCandidate[] {
   const byValueKey = new Map<string, { cand: CandidateFinding; refSet: Set<string>; refs: Span[] }>();
@@ -70,7 +75,37 @@ export function groupCandidates(candidates: CandidateFinding[]): GroupedCandidat
     return entry.cand;
   });
 
-  // Detect incompatible values inside the same single-valued topic group.
+  // 1. B02: Cross-field polarity contradiction check ("No map. Include a map." in same phase).
+  const bySubjectPhase = new Map<string, GroupedCandidate[]>();
+  for (const item of deduped) {
+    if (item.kind !== 'confirmed') continue;
+    const isScopeField =
+      item.topic.field === 'feature' ||
+      item.topic.field === 'deliverable' ||
+      item.topic.field === 'exclusion';
+    if (!isScopeField) continue;
+    const key = subjectPhaseKey(item);
+    const list = bySubjectPhase.get(key) ?? [];
+    list.push(item);
+    bySubjectPhase.set(key, list);
+  }
+
+  for (const [, items] of bySubjectPhase) {
+    const hasIncluded = items.some((i) => i.scope === 'included');
+    const hasExcluded = items.some((i) => i.scope === 'excluded');
+    if (hasIncluded && hasExcluded) {
+      for (const item of items) {
+        const subjectLabel = item.topic.subject.replace(/_/g, ' ');
+        item.kind = 'unclear';
+        item.polarityConflict = true;
+        item.reasonCode = 'POLARITY_CONFLICT';
+        item.reason = `Conflicting statements were found for "${subjectLabel}" (both included and excluded in ${item.topic.phase}). Confirm which applies before exporting.`;
+        item.questionTemplate = `Your message both includes and excludes "${subjectLabel}" for ${item.topic.phase === 'phase_two' ? 'phase two' : 'launch'}. Should it be included?`;
+      }
+    }
+  }
+
+  // 2. Single-valued competing values check (page_count, date, budget).
   const singleValuedFields = new Set(['page_count', 'date', 'budget']);
   const groupsByTopic = new Map<string, GroupedCandidate[]>();
 
@@ -86,20 +121,20 @@ export function groupCandidates(candidates: CandidateFinding[]): GroupedCandidat
     const confirmedItems = items.filter((i) => i.kind === 'confirmed' && i.scope === 'included');
     if (confirmedItems.length <= 1) continue;
 
-    // Never pick the last one silently — keep both pending as unclear for human resolution.
     for (const item of confirmedItems) {
       item.kind = 'unclear';
       item.competingValues = true;
       item.reasonCode = 'COMPETING_VALUES';
-      item.reason = `Multiple competing values were stated for "${item.topic.subject}" (${item.topic.phase}). Select both quotes and mark disputed, or dismiss the superseded one.`;
+      item.reason = `Multiple competing values were stated for "${item.topic.subject}" (${item.topic.phase}). Resolve which one applies before exporting.`;
       if (!item.questionTemplate) {
         const cleanVal = item.value.replace(/\s*\((?:launch|phase_two)\)\s*$/i, '');
+        // H12: neutral client-facing wording (no internal "pair to dispute" instruction).
         item.questionTemplate =
           item.topic.field === 'page_count'
-            ? `Should ${item.topic.phase === 'phase_two' ? 'phase two' : 'launch'} include "${cleanVal}"? (Competing value detected — pair to dispute.)`
+            ? `Should ${item.topic.phase === 'phase_two' ? 'phase two' : 'launch'} include "${cleanVal}"?`
             : item.topic.field === 'date'
-              ? `Should ${item.topic.subject} use "${cleanVal}"? (Competing value detected — pair to dispute.)`
-              : `Should ${item.topic.subject} use "${cleanVal}"? (Competing value detected.)`;
+              ? `Should ${item.topic.subject} use "${cleanVal}"?`
+              : `Should ${item.topic.subject} use "${cleanVal}"?`;
       }
     }
   }

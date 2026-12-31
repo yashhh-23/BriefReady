@@ -36,6 +36,7 @@ export type Finding =
       topic: Topic;
       reason: string;
       reasonCode: string;
+      questionTemplate?: string;
     }
   | {
       kind: 'unclear';
@@ -71,6 +72,10 @@ export interface Decision {
   questionHidden?: boolean;
   /** Optional manual flag marking competing quotes as disputed. */
   disputed?: boolean;
+  /** True when opposite included/excluded claims exist for the same subject & phase (B02). */
+  polarityConflict?: boolean;
+  /** True when a reviewer edit or split wording is not supported by the attached quote (B05). */
+  unsupportedEdit?: boolean;
   /** Source order index (first ref start offset or profile order fallback). */
   sourceOrder: number;
   /** Category for Round 2 fixed question ordering. */
@@ -101,10 +106,21 @@ export interface StagedSuggestion {
 }
 
 export interface AiRunBanner {
-  status: 'idle' | 'pending' | 'ready' | 'fallback_local' | 'unavailable' | 'rate_limited' | 'policy_blocked';
+  status:
+    | 'idle'
+    | 'pending'
+    | 'ready'
+    | 'empty_ok'
+    | 'unverifiable'
+    | 'fallback_local'
+    | 'unavailable'
+    | 'rate_limited'
+    | 'policy_blocked';
   provider: Exclude<ProviderId, 'local'> | null;
   message: string | null;
   reasonCode?: string;
+  rejectedCount?: number;
+  partialCoverage?: boolean;
 }
 
 export interface SentenceSegment {

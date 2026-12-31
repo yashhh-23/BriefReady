@@ -43,6 +43,7 @@ export function classifyToDecisions(
       origin: 'auto',
       provenance: cand.provenance ?? ['local'],
       ...(cand.clauseSpan ? { clauseSpan: cand.clauseSpan } : {}),
+      ...(cand.polarityConflict ? { polarityConflict: true } : {}),
     };
   });
 }
