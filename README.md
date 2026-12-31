@@ -34,12 +34,13 @@ AI suggestions are only proposals. Each one must quote the source verbatim and p
 
 ## Privacy & Security Boundary
 
-- **Local only mode is 100% browser-side.** No message, note, or answer is sent anywhere, and nothing is written to `localStorage` / `sessionStorage`.
+- **Local only mode is 100% browser-side.** No message, note, or answer is sent anywhere, and nothing is written to `localStorage` / `sessionStorage`. The only thing that can be stored on your device is the opt-in draft described below.
 - **AI-assisted mode sends the pasted message** to `/api/analyze` and on to the first available provider. It only starts after you accept the consent dialog, and choosing "Keep it local" sends nothing. API keys exist only in server environment variables, never in the client bundle.
 - **No remote fonts or third-party assets.** Uses system fonts and an inline SVG favicon.
 - **Plain-text rendering only.** Pasted HTML markup (e.g., `<b>SALE</b>`) is rendered literally as escaped text; instruction-like prompt text is flagged (`PROMPT_INSTRUCTION_IGNORED`) and treated as untrusted content.
 - **Content Security Policy:** Configured in both [index.html](index.html) and [vercel.json](vercel.json) (`default-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `form-action 'none'`).
-- **Tab-scoped session:** Drafts live only in the current browser tab. Refreshing loses unsaved work; a `beforeunload` warning and inline Clear confirmation protect against accidental loss.
+- **Memory-only by default:** Drafts live only in the current browser tab. Refreshing loses unsaved work; a `beforeunload` warning and inline Clear confirmation protect against accidental loss.
+- **Opt-in draft recovery (off by default):** The **Save drafts on this device** checkbox stores one draft per browser profile in IndexedDB (database `briefready-drafts`). Nothing is written, and no database is created, before you tick it. Saved: the message, the analysed message, project type and version, review decisions with their evidence ranges, approved and edited wording, hidden questions, question overrides and order, output mode, possible-requirement prompts and ignored IDs. Never saved: private notes, AI consent, AI suggestions, undo history, keys or network state. Saves run 750 ms after the last change and "Saved on this device" appears only after the storage transaction completes. A draft expires 24 hours after the last successful save and is purged when the app opens. On reopening, BriefReady offers **Restore** or **Delete and start fresh** without showing any message text. Restore always opens a local review in a fresh session, with no consent and no AI call. If the profile version changed, only the message is restored, as an unreviewed draft. Corrupt records are rejected and removed. Unticking the box, deleting, or starting a new request cancels any pending save and deletes the record; if deletion fails, the app says the draft may still be on the device. If two tabs save, a tab that has not seen the newer draft asks before replacing it. If storage is unavailable, the review stays in memory and **Retry saving** is offered. Do not enable it on a shared or public computer.
 
 ---
 
@@ -155,7 +156,7 @@ CI runs: `npm ci`, lint, typecheck, typecheck:server, test, build, then Playwrig
 ## Known Limitations & Round 3 Roadmap
 
 - Automatic rules target short English general-project and website requests; mixed-language or complex prose discloses limited coverage and remains fully taggable manually.
-- Drafts live only in the current tab (no server or `localStorage` persistence).
+- Drafts live only in the current tab unless you opt in to saving on this device (IndexedDB, 24 hours, one draft per browser profile). There is no server storage and no `localStorage` copy. A restored draft keeps the 24-hour window from its next save, and private notes are not recoverable.
 - AI quota and cooldown state is per serverless instance (see above).
 - A date earlier than today raises a nonblocking `PAST_DATE` warning; it never blocks a historical brief. The warning appears in the source pane only; the brief and copied text carry no marker.
 - Conflict questions (an item both included and excluded) are generated at export time, so they cannot be edited, hidden or reordered; resolve the conflicting rows instead.

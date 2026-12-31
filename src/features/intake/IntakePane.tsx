@@ -238,7 +238,7 @@ export function IntakePane() {
 
       <p id="mode-disclosure" className="mode-disclosure" data-testid="mode-disclosure">
         {state.analysisMode === 'local'
-          ? 'This review stays in your browser. Refreshing the page clears your draft.'
+          ? 'This review stays in your browser. Refreshing the page clears your draft unless you turned on saving drafts on this device.'
           : 'Your message will go to Groq. If needed, we may also send it to Gemini, then OpenRouter and its selected provider. You will be asked to confirm before sending.'}
       </p>
     </section>

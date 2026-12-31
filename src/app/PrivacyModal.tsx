@@ -68,8 +68,19 @@ export function PrivacyModal() {
         </h2>
         <div className="modal-body">
           <p>
-            <strong>Local only (default):</strong> Your client message stays completely inside this browser tab.
-            No network requests, accounts, analytics, cookies, or persistent storage are used. Refreshing clears your draft.
+            <strong>Local only (default):</strong> Your client message stays inside this browser. No network
+            requests, accounts, analytics, or cookies are used, and nothing is stored on this device unless you turn on
+            saving below. Refreshing clears your draft.
+          </p>
+          <p>
+            <strong>Save drafts on this device (opt-in, off by default):</strong> Only after you tick the box, your
+            message, review decisions, edited wording and question order are stored in this browser&rsquo;s IndexedDB,
+            about 750 ms after each change. Private notes, AI consent, AI suggestions and undo history are never stored.
+            A saved draft is removed 24 hours after the last successful save, when you choose{' '}
+            <em>Delete and start fresh</em>, when you untick the box, or when you start a new request. If deleting fails,
+            BriefReady says so and the draft may still be on this device. Anyone who can open this browser profile can
+            read a saved draft, so leave this off on a shared or public computer. Restoring always opens a local review
+            and never sends anything to AI.
           </p>
           <p>
             <strong>AI-assisted (opt-in per review):</strong> Only after you click <em>Send for this review</em>, the

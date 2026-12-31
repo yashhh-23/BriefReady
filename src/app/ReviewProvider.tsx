@@ -10,7 +10,9 @@ import { loadProfile } from '../profiles/schema';
 import type { ReviewAction, ReviewState } from '../review/actions';
 import { createInitialReviewState, reviewReducer } from '../review/reducer';
 import { isUnchangedReanalysis } from '../review/snapshot';
+import { createDraftRepository, createIndexedDbBackend, type DraftRepository } from '../storage/draftRepository';
 import { useAnalysisRun } from './useAnalysisRun';
+import { useDraftRecovery, type DraftRecovery } from './useDraftRecovery';
 
 export interface ReviewContextValue {
   state: ReviewState;
@@ -20,6 +22,8 @@ export interface ReviewContextValue {
   cancelAssistedRun: () => void;
   /** Restore the review that the last changed rerun replaced. Aborts any AI work first. */
   undoReanalysis: () => void;
+  /** Opt-in saving of the draft on this device, and restoring it. */
+  recovery: DraftRecovery;
   consentModalOpen: boolean;
   setConsentModalOpen: (open: boolean) => void;
   privacyModalOpen: boolean;
@@ -38,6 +42,7 @@ export interface ReviewProviderProps {
   segmenter?: SegmenterAdapter;
   clipboard?: ClipboardAdapter;
   analysisClient?: AnalysisClient;
+  draftRepository?: DraftRepository;
 }
 
 function prefersReducedMotion(): boolean {
@@ -48,7 +53,7 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-export function ReviewProvider({ children, segmenter, clipboard, analysisClient }: ReviewProviderProps) {
+export function ReviewProvider({ children, segmenter, clipboard, analysisClient, draftRepository }: ReviewProviderProps) {
   const [state, dispatch] = useReducer(reviewReducer, undefined, () => createInitialReviewState(1));
   const [consentModalOpen, setConsentModalOpen] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
@@ -58,6 +63,16 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
   const apiClient = useMemo(() => analysisClient ?? createAnalysisClient(), [analysisClient]);
 
   const { startAssistedRun, cancelRun } = useAnalysisRun(apiClient, dispatch);
+
+  const repository = useMemo(
+    () =>
+      draftRepository ??
+      createDraftRepository(createIndexedDbBackend(), {
+        validation: () => ({ now: Date.now(), profileVersion: getProfileVersion }),
+      }),
+    [draftRepository],
+  );
+  const recovery = useDraftRecovery({ repository, state, dispatch, cancelRun });
 
   const focusSourceRef = useRef<HTMLElement | null>(null);
   const lastFocusedDecisionRef = useRef<string | null>(null);
@@ -251,6 +266,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
       requestAssistedRun,
       cancelAssistedRun,
       undoReanalysis,
+      recovery,
       consentModalOpen,
       setConsentModalOpen,
       privacyModalOpen,
@@ -267,6 +283,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
       requestAssistedRun,
       cancelAssistedRun,
       undoReanalysis,
+      recovery,
       consentModalOpen,
       privacyModalOpen,
       clipboardAdapter,

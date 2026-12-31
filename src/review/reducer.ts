@@ -3,6 +3,7 @@ import { LAUNCH_CUE_RE, PHASE_TWO_CUE_RE } from '../domain/phase';
 import { extractQuantitiesAndCurrencies, findScopeConflicts, isGroundedInRefs } from '../domain/invariants';
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
+import type { RestorableDraft } from './restore';
 import { makeUndoRecord, restoreFromSnapshot, takeReviewSnapshot } from './snapshot';
 import { findQuestionGroup, selectQuestionPartition } from './questionGroups';
 import { selectCoverage } from './selectors';
@@ -137,12 +138,65 @@ function originalWording(d: Decision): string {
   return '';
 }
 
+function restoreDraftState(sessionId: number, draft: RestorableDraft): ReviewState {
+  const base = createInitialReviewState(sessionId);
+  const a = draft.analysis;
+  if (a === null) {
+    return {
+      ...base,
+      draftSource: draft.draftSource,
+      profileId: draft.profileId,
+      profileVersion: draft.profileVersion,
+      hasWork: draft.draftSource.length > 0,
+      announcement: 'Restored your saved message as an unreviewed draft. Run the review when you are ready.',
+    };
+  }
+  return {
+    ...base,
+    view: 'review',
+    draftSource: draft.draftSource,
+    analyzedSource: a.analyzedSource,
+    analyzedProfileId: a.analyzedProfileId,
+    analyzedProfileVersion: a.analyzedProfileVersion,
+    revision: a.revision,
+    isStale: computeIsStale(
+      a.analyzedSource,
+      a.analyzedProfileId,
+      a.analyzedProfileVersion,
+      draft.draftSource,
+      draft.profileId,
+      draft.profileVersion,
+    ),
+    profileId: draft.profileId,
+    profileVersion: draft.profileVersion,
+    suggestedProfile: a.suggestedProfile,
+    nextDecisionSeq: a.nextDecisionSeq,
+    orderedIds: a.orderedIds,
+    byId: a.byId,
+    questionOrder: a.questionOrder,
+    unclassified: a.unclassified,
+    coveragePhrases: a.coveragePhrases,
+    ignoredCoverageIds: a.ignoredCoverageIds,
+    diagnostics: a.diagnostics,
+    truncatedMatches: a.truncatedMatches,
+    segmenterKind: a.segmenterKind,
+    outputMode: a.outputMode,
+    hasWork: true,
+    announcement: 'Restored your saved review. Private notes were not saved and AI assistance is off.',
+  };
+}
+
 export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewState {
   if (action.type === 'CLEAR') {
     return {
       ...createInitialReviewState(state.sessionId + 1),
       announcement: 'Cleared session. Ready for a new client request.',
     };
+  }
+
+  if (action.type === 'RESTORE_DRAFT') {
+    // Always a fresh local session: no consent, no AI run, no staged suggestions, no undo, no private notes.
+    return restoreDraftState(state.sessionId + 1, action.draft);
   }
 
   if (action.sessionId !== state.sessionId) {

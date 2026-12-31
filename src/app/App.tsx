@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ConsentModal } from './ConsentModal';
 import { PrivacyModal } from './PrivacyModal';
 import { ReviewProvider, useReview } from './ReviewProvider';
+import { RecoveryBanner } from '../features/recovery/RecoveryBanner';
 import { DecisionsPane } from '../features/decisions/DecisionsPane';
 import { IntakePane } from '../features/intake/IntakePane';
 import { ResetImpact, UndoReviewBar } from '../features/intake/UndoReviewBar';
@@ -122,6 +123,8 @@ function WorkspaceShell() {
       </header>
 
       <main className="main-content" id="main-workspace">
+        <RecoveryBanner />
+
         {confirmClear && (
           <div className="confirm-bar" role="alertdialog" aria-label="Confirm new request" data-testid="confirm-clear" style={{ marginBottom: 20 }}>
             <span>Start a new request and clear your current draft, notes, and decisions?</span>

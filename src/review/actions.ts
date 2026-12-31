@@ -13,6 +13,7 @@ import type {
   StagedSuggestion,
   UnclassifiedSentence,
 } from '../domain/types';
+import type { RestorableDraft } from './restore';
 import type { UndoRecord } from './snapshot';
 
 type WorkspaceView = 'request' | 'review' | 'output';
@@ -152,4 +153,5 @@ export type ReviewAction =
   | { type: 'MERGE_DECISIONS'; sessionId: number; primaryId: string; secondaryId: string }
   | { type: 'SET_OUTPUT_MODE'; sessionId: number; mode: OutputMode }
   | { type: 'ANNOUNCE'; sessionId: number; message: string }
+  | { type: 'RESTORE_DRAFT'; draft: RestorableDraft }
   | { type: 'CLEAR' };
