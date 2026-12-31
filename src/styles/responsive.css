@@ -5,12 +5,21 @@
   .topbar-inner {
     grid-template-columns: 1fr auto;
     min-height: 58px;
-    padding-top: 6px;
-    row-gap: 8px;
+    padding-top: 8px;
+    row-gap: 6px;
     column-gap: 8px;
+  }
+  .brand-btn {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .topbar-right {
+    grid-column: 2;
+    grid-row: 1;
   }
   .step-tabs {
     grid-column: 1 / -1;
+    grid-row: 2;
     justify-content: space-between;
     height: 46px;
     border-top: 1px solid var(--divider);
