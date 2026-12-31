@@ -107,11 +107,15 @@ export type ReviewAction =
       span: Span;
       field: string;
       subject: string;
-      phase: string;
+      /** Reviewer phase. Ignored unless `phaseOverride` is true; otherwise the phase is inherited from the selected clause. */
+      phase?: string;
+      phaseOverride?: boolean;
       status: 'included' | 'excluded' | 'unclear';
       value: string;
       category: QuestionCategory;
       reason?: string;
+      /** When an equivalent row exists: 'attach' (default) adds the quote to it, 'separate' adds a new row anyway. */
+      duplicate?: 'attach' | 'separate';
     }
   | { type: 'ACCEPT'; sessionId: number; decisionId: string }
   | { type: 'ACCEPT_ALL_CONFIRMED'; sessionId: number }

@@ -76,6 +76,8 @@ export interface Decision {
   polarityConflict?: boolean;
   /** True when a reviewer edit or split wording is not supported by the attached quote (B05). */
   unsupportedEdit?: boolean;
+  /** True for items a reviewer tagged by hand. They never enter bulk evidence approval and need their own confirmation. */
+  reviewerAdded?: boolean;
   /** Source order index (first ref start offset or profile order fallback). */
   sourceOrder: number;
   /** Category for Round 2 fixed question ordering. */

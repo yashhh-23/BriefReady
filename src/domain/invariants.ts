@@ -8,6 +8,12 @@ const GROUNDING_STOPWORDS = new Set([
   'launch', 'phase', 'two', 'delivery', 'interactive', 'custom', 'final', 'new', 'updated',
 ]);
 
+/** Words that carry no meaning on their own; a value made only of these is trivially supported. */
+const FUNCTION_WORDS = new Set([
+  'a', 'an', 'the', 'and', 'or', 'for', 'of', 'to', 'in', 'on', 'with', 'at', 'by', 'is', 'be',
+  'as', 'it', 'our', 'your', 'my', 'we', 'i', 'you', 'will', 'shall',
+]);
+
 function significantTokens(text: string): string[] {
   return normalizeToken(text)
     .split(/[^a-z0-9]+/)
@@ -64,7 +70,19 @@ export function isGroundedInRefs(value: string, source: string, refs: readonly S
   const refTexts = refs.map((r) => normalizeToken(sliceSpan(source, r))).join(' ');
   const valueQty = extractQuantitiesAndCurrencies(value);
   const valueTokens = significantTokens(value).filter((tok) => !isNumericWord(tok));
-  if (valueTokens.length === 0 && valueQty.quantities.size === 0 && valueQty.currencies.size === 0) return true;
+  const noMeaning = valueTokens.length === 0 && valueQty.quantities.size === 0 && valueQty.currencies.size === 0;
+  if (noMeaning) {
+    // Only weak words remain ("custom interactive site"). They are ignorable only when the quote literally
+    // agrees (same word or same stem); otherwise the edit adds new work the quote does not support.
+    const weak = normalizeToken(value)
+      .split(/[^a-z0-9]+/)
+      .filter((tok) => tok.length >= 2 && !FUNCTION_WORDS.has(tok));
+    if (weak.length === 0) return true;
+    const weakSupport = new Set(
+      normalizeToken(`${refTexts} ${allowedText}`).split(/[^a-z0-9]+/).filter((tok) => tok.length >= 2),
+    );
+    return weak.every((w) => weakSupport.has(w) || Array.from(weakSupport).some((t) => sharesStem(w, t)));
+  }
   if (refTexts.trim().length === 0) return false;
 
   const support = `${refTexts} ${normalizeToken(allowedText)}`;

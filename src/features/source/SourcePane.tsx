@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useReview } from '../../app/ReviewProvider';
 import { getEnclosingClause, sliceSpan } from '../../domain/evidence';
 import type { QuestionCategory, Span } from '../../domain/types';
+import { findManualDuplicate } from '../../review/reducer';
 
 export interface SourcePaneProps {
   onCloseMobileDetail?: () => void;
@@ -10,6 +11,7 @@ export interface SourcePaneProps {
 export function SourcePane({ onCloseMobileDetail }: SourcePaneProps) {
   const { state, dispatch, focusSourceRef } = useReview();
   const [manualOpen, setManualOpen] = useState(false);
+  const [manualPhase, setManualPhase] = useState<'auto' | 'launch' | 'phase_two' | 'later'>('auto');
   const [manualField, setManualField] = useState('feature');
   const [manualStatus, setManualStatus] = useState<'included' | 'excluded' | 'unclear'>('included');
   const [manualValue, setManualValue] = useState('');
@@ -64,13 +66,21 @@ export function SourcePane({ onCloseMobileDetail }: SourcePaneProps) {
       return;
     }
     const label = manualValue.trim() || source.slice(state.activeSpan.start, state.activeSpan.end);
+    const subject = label.toLowerCase().replace(/\s+/g, '_');
+    const phaseOverride = manualPhase === 'auto' ? undefined : manualPhase;
+    let duplicate: 'attach' | 'separate' = 'attach';
+    const existing = findManualDuplicate(state, state.activeSpan, manualField, subject, manualStatus, phaseOverride);
+    if (existing && !window.confirm('This item already exists in the same phase. Attach this quote to the existing row? Choose Cancel to add a separate item.')) {
+      duplicate = 'separate';
+    }
     dispatch({
       type: 'ADD_MANUAL_DECISION',
       sessionId: state.sessionId,
       span: state.activeSpan,
       field: manualField,
-      subject: label.toLowerCase().replace(/\s+/g, '_').slice(0, 32),
-      phase: 'launch',
+      subject,
+      ...(phaseOverride ? { phase: phaseOverride, phaseOverride: true } : {}),
+      duplicate,
       status: manualStatus,
       value: label,
       category: manualCategory,
@@ -261,6 +271,20 @@ export function SourcePane({ onCloseMobileDetail }: SourcePaneProps) {
                   </select>
                 </div>
                 <div>
+                  <label htmlFor="manual-phase" className="micro-label">Phase</label>
+                  <select
+                    id="manual-phase"
+                    className="select-input"
+                    value={manualPhase}
+                    onChange={(e) => setManualPhase(e.target.value as 'auto' | 'launch' | 'phase_two' | 'later')}
+                  >
+                    <option value="auto">From the sentence</option>
+                    <option value="launch">Launch</option>
+                    <option value="phase_two">Phase two</option>
+                    <option value="later">Later</option>
+                  </select>
+                </div>
+                <div>
                   <label htmlFor="manual-category" className="micro-label">Group</label>
                   <select
                     id="manual-category"
@@ -282,7 +306,7 @@ export function SourcePane({ onCloseMobileDetail }: SourcePaneProps) {
                 className="inline-input"
                 value={manualValue}
                 onChange={(e) => setManualValue(e.target.value)}
-                placeholder="Item wording (starts pending)"
+                placeholder="Item wording (reviewer-added, confirm separately)"
               />
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
@@ -291,7 +315,7 @@ export function SourcePane({ onCloseMobileDetail }: SourcePaneProps) {
                   onClick={handleAddManual}
                   data-testid="manual-tag-submit"
                 >
-                  Add pending item
+                  Add reviewer item
                 </button>
                 <button type="button" className="btn btn-sm" onClick={() => setManualOpen(false)}>
                   Cancel

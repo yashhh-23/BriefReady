@@ -58,3 +58,9 @@
 - Dropped `export` from helpers and constants used only inside their own file.
 - Merged two identical subject normalizers into `canonicalSubject` in `src/domain/evidence.ts`.
 - No behavior change. Details in the task's `cleanup-report.md`.
+
+## Optimized fixings: evidence and manual tags (audit 1.1, 1.2)
+
+- `isGroundedInRefs` no longer treats a value made only of weak words ("custom interactive site") as supported. Those words need a literal or stem match in the quote.
+- Manual tags are `reviewerAdded`: the original quote stays as the evidence, they are skipped by bulk confirm, and each needs its own Accept. The wording is checked with the same validator and the row explanation says when it goes beyond the quote.
+- Manual tags inherit the phase from overlapping decisions or phase cues in the selection or clause. The tag form has a phase override. Mixed phases create an open question. Subjects keep the full normalized label, and a duplicate attaches the quote to the existing row (the UI asks first).

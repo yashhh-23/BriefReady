@@ -64,7 +64,7 @@ export function DecisionRow({
         <span>
           {title}
           {isPaired && <span className="row-pending-dot">· paired</span>}
-          {decision.origin !== 'auto' && <span className="row-pending-dot">· {decision.origin}</span>}
+          {decision.origin !== 'auto' && <span className="row-pending-dot">· {decision.reviewerAdded ? 'reviewer-added' : decision.origin}</span>}
         </span>
         <span className={`row-status ${visual.tone}`}>{visual.status}</span>
       </button>
