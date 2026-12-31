@@ -236,7 +236,10 @@ export interface AnalysisResult {
   unclassified: UnclassifiedSentence[];
   diagnostics: Diagnostic[];
   truncatedMatches: boolean;
+  /** Wall-clock time of the whole analysis: collection plus grouping, classification and gap detection. */
   durationMs: number;
+  /** Time spent collecting candidates (segmentation, rules, extraction), before grouping and finalization. */
+  collectionMs?: number;
 }
 
 export type OutputMode = 'brief' | 'checklist' | 'questions' | 'combined';

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useReview } from '../../app/ReviewProvider';
 import type { OutputMode } from '../../domain/types';
 import { formatOutput } from '../../outputs/format';
-import { deriveQuestions } from '../../outputs/questions';
+import { deriveTrimmedQuestions } from '../../outputs/questions';
 import { selectDecisionCounts, selectPendingFields } from '../../review/selectors';
 import { QuestionsEditor } from '../editor/QuestionsEditor';
 
@@ -27,9 +27,7 @@ export function PreviewPane() {
   const formatted = formatOutput(state, state.outputMode);
   const counts = selectDecisionCounts(state);
   const pendingFields = state.analyzedSource !== null ? selectPendingFields(state) : [];
-  const questions = deriveQuestions(state)
-    .map((q) => ({ ...q, text: q.text.trim() }))
-    .filter((q) => q.text.length > 0);
+  const questions = deriveTrimmedQuestions(state);
   const activeMeta = OUTPUT_MODES.find((m) => m.id === state.outputMode) ?? OUTPUT_MODES[0]!;
 
   useEffect(() => {

@@ -1,79 +1,11 @@
 import { normalizeToken } from '../../domain/evidence';
 import type { CandidateFinding, ReviewProfile } from '../../domain/types';
 import { topicPhaseOf } from '../../domain/phase';
+import { getClauseSpans } from './clauseSpans';
 import type { Clause } from './polarity';
+import { getCompiledProfileSets } from './profileCache';
 
-const ACTOR_RE_SRC =
-  String.raw`(we(?:\s*['\u2019\u2018]\s*ll|\s+will)?|i(?:\s*['\u2019\u2018]\s*ll|\s+will)?|you(?:\s*['\u2019\u2018]\s*ll|\s+will)?|the\s+client\s+will)\s+(send|supply|provide|create|deliver|write|shoot|prepare|build|design)\s+`;
-// "We already have a logo", "We've got the photos", "Our logo is ready": the asset exists, nobody has to make it.
-const EXISTING_RE_SRC =
-  String.raw`\b(?:we|i)(?:\s*['\u2019\u2018]\s*ve|\s+have|\s+already\s+have|\s+got|\s+own)(?:\s+already)?(?:\s+got)?\s+`;
-const DETERMINER_SRC = String.raw`(?:the\s+|our\s+|my\s+|your\s+|an?\s+|some\s+|all\s+(?:the\s+|our\s+)?|existing\s+)*`;
-
-export interface AssetObjectSpan {
-  start: number;
-  end: number;
-  /** Start of the whole statement ('We will provide ...'), used as evidence start. */
-  headStart: number;
-  asset: string;
-  actor: 'Client' | 'Builder' | 'Existing';
-  verb: string;
-}
-
-function buildAssetList(dict: ReviewProfile['dictionaries']): string {
-  const keys = Object.keys(dict.assetTerms)
-    .concat(['final artwork', 'brand assets', 'images'])
-    .sort((a, b) => b.length - a.length)
-    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
-  return Array.from(new Set(keys)).join('|');
-}
-
-/**
- * Find asset objects named by an ownership verb ("We will provide the logo and photos") or by an
- * existing-asset statement ("We already have a logo"). Coordinated objects ("logo and photos", "logo, photos and copy")
- * under one verb are all returned. These spans are dependencies, not work to create, so deliverable matching skips them.
- */
-export function findAssetObjectSpans(text: string, offset: number, dict: ReviewProfile['dictionaries']): AssetObjectSpan[] {
-  const assets = buildAssetList(dict);
-  const item = String.raw`${DETERMINER_SRC}(${assets})(?![A-Za-z0-9])`;
-  const spans: AssetObjectSpan[] = [];
-
-  const collect = (headRe: RegExp, kind: (m: RegExpExecArray) => { actor: AssetObjectSpan['actor']; verb: string }) => {
-    headRe.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = headRe.exec(text)) !== null) {
-      const { actor, verb } = kind(m);
-      const listStart = m.index + m[0].length;
-      const itemRe = new RegExp(String.raw`^\s*(?:,\s*(?:and\s+)?|\band\b\s*|&\s*)?${item}`, 'i');
-      const firstRe = new RegExp(String.raw`^${item}`, 'i');
-      let pos = listStart;
-      let cur = firstRe.exec(text.slice(pos));
-      while (cur) {
-        const matchedText = cur[0];
-        const rawAsset = normalizeToken(cur[1]!);
-        const objStart = pos + matchedText.toLowerCase().lastIndexOf(cur[1]!.toLowerCase());
-        spans.push({
-          start: offset + objStart,
-          end: offset + pos + matchedText.length,
-          headStart: offset + m.index,
-          asset: dict.assetTerms[rawAsset] ?? rawAsset,
-          actor,
-          verb,
-        });
-        pos += matchedText.length;
-        cur = itemRe.exec(text.slice(pos));
-        if (cur && cur[0].length === 0) break;
-      }
-    }
-  };
-
-  collect(new RegExp(ACTOR_RE_SRC, 'gi'), (m) => ({
-    actor: normalizeToken(m[1]!).startsWith('you') ? 'Builder' : 'Client',
-    verb: normalizeToken(m[2]!),
-  }));
-  collect(new RegExp(EXISTING_RE_SRC, 'gi'), () => ({ actor: 'Existing', verb: 'have' }));
-  return spans;
-}
+export { findAssetObjectSpans, type AssetObjectSpan } from './clauseSpans';
 
 /**
  * Extract responsibility bindings (actor + action + asset) and explicit acceptance criteria.
@@ -85,18 +17,20 @@ export function extractOwnershipCandidates(
   profile: ReviewProfile,
   revision: number,
   skipUntrusted: boolean,
+  /** Stop after this many candidates; the caller discards anything beyond its budget. */
+  maxCandidates = Number.POSITIVE_INFINITY,
 ): CandidateFinding[] {
   const candidates: CandidateFinding[] = [];
   if (skipUntrusted || clause.polarity === 'excluded') return candidates;
 
   const dict = profile.dictionaries;
+  const sets = getCompiledProfileSets(profile);
   const norm = normalizeToken(clause.text);
 
   // Forwarded speaker attribution — never merge across speakers or auto-confirm.
   if (clause.speakerPrefix) {
-    const assetKeys = Object.keys(dict.assetTerms).sort((a, b) => b.length - a.length);
     let asset = 'asset';
-    for (const ak of assetKeys) {
+    for (const ak of sets.assetKeysSorted) {
       if (norm.includes(normalizeToken(ak))) {
         asset = dict.assetTerms[ak] ?? ak;
         break;
@@ -117,7 +51,7 @@ export function extractOwnershipCandidates(
   }
 
   // Acceptance criteria statement (e.g. "I will approve when the SVG matches my artwork")
-  if (dict.acceptanceTerms.some((t) => norm.includes(normalizeToken(t)))) {
+  if (sets.acceptanceNorms.some((t) => norm.includes(t))) {
     candidates.push({
       topic: { field: 'acceptance', subject: 'project', phase: 'launch' },
       kind: 'confirmed',
@@ -133,7 +67,8 @@ export function extractOwnershipCandidates(
   }
 
   // Direct responsibility or existing-asset statement: actor + action + coordinated assets
-  for (const span of findAssetObjectSpans(clause.text, clause.start, dict)) {
+  for (const span of getClauseSpans(clause, profile).assets) {
+    if (candidates.length >= maxCandidates) break;
     const canonicalAsset = span.asset;
     let value: string;
     let reasonCode: string;

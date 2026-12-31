@@ -1,32 +1,20 @@
 import { normalizeToken } from '../../domain/evidence';
 import { NUMBER_WORD_ALT, isUnsupportedNumberWord, parseNumberText } from '../../domain/quantities';
 import type { CandidateFinding, ReviewProfile, Token } from '../../domain/types';
-import { isNegatedPossession, type Clause } from './polarity';
-import { findAssetObjectSpans } from './ownership';
+import { getClauseSpans } from './clauseSpans';
+import { IntervalSet } from './intervals';
+import type { Clause } from './polarity';
 import { getCompiledProfileSets } from './profileCache';
+
+export { findPossessionSpans, type PossessionSpan } from './clauseSpans';
 
 function parseNum(tok: Token): number | null {
   return parseNumberText(/^\d+$/.test(tok.raw) ? tok.raw : tok.norm);
 }
 
-const SITE_OBJECT =
-  'one[- ]page\\s+(?:web)?site|single[- ]page\\s+(?:web)?site|landing\\s+page|portfolio\\s+site|website|site|brochure|poster|flyer';
-const POSSESSION_PREFIX =
-  "(?:(?:do\\s*n['\\u2019]?t|do\\s+not|don['\\u2019]t|dont|never)\\s+(?:currently\\s+|yet\\s+)?(?:have|own|got)|(?:already\\s+)?(?:have|own|got|['\\u2019]ve(?:\\s+got)?)(?:\\s+already)?|have\\s+no)";
-const POSSESSION_DETERMINERS = '(?:an?\\s+|the\\s+|our\\s+|my\\s+|any\\s+|existing\\s+|current\\s+|proper\\s+)*';
-const POSSESSION_OBJECT_RE = new RegExp(
-  `\\b(?:we|i)\\s+${POSSESSION_PREFIX}\\s+${POSSESSION_DETERMINERS}(${SITE_OBJECT})\\b`,
-  'gi',
-);
-/**
- * Negated possession of any object ("We don't have a blog", "we have no login"): up to three words,
- * ended by a conjunction or preposition so "We don't have a blog and need a site" keeps the request intact.
- */
-const ABSENT_WORD = "(?!(?:and|or|but|so|to|for|because|yet|since|with|that|which|if|then|also|please|now|anymore)\\b)[a-z][a-z'-]*";
-const ABSENT_OBJECT_RE = new RegExp(
-  `\\b(?:we|i)\\s+(?:(?:do\\s*n['\\u2019]?t|do\\s+not|don['\\u2019]t|dont|never)\\s+(?:currently\\s+|yet\\s+)?(?:have|own|got)|have\\s+no)\\s+${POSSESSION_DETERMINERS}(${ABSENT_WORD}(?:\\s+${ABSENT_WORD}){0,2})`,
-  'gi',
-);
+const NUM_ALT = `\\d+|${NUMBER_WORD_ALT}`;
+/** Global and shared: reset lastIndex before each scan. */
+const DASH_RANGE_RE = new RegExp(`(?<![\\d/-])(${NUM_ALT})\\s*[-\u2010-\u2015\u2212]\\s*(${NUM_ALT})\\s+([A-Za-z]+)`, 'gi');
 
 /** Reason code of the question raised for an owned object that nothing asks to include. */
 export const EXISTING_ASSET_ASK = 'EXISTING_ASSET_INCLUSION_UNCLEAR';
@@ -68,39 +56,6 @@ export function extractPageNames(afterCount: string): string[] | null {
   return names;
 }
 
-export interface PossessionSpan {
-  start: number;
-  end: number;
-  /** Deliverable the client has or lacks ("website"). */
-  object: string;
-  /** True for "we don't have a website"; false for "we already have a website". */
-  absent: boolean;
-}
-
-/**
- * Current-state statements about a deliverable ("We already have a website", "We don't have a website").
- * They explain the situation and are never a request for, or exclusion of, that deliverable (F3).
- */
-export function findPossessionSpans(text: string, offset: number): PossessionSpan[] {
-  const out: PossessionSpan[] = [];
-  for (const re of [POSSESSION_OBJECT_RE, ABSENT_OBJECT_RE]) {
-    re.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(text)) !== null) {
-      const start = offset + m.index;
-      const end = start + m[0].length;
-      if (out.some((o) => start < o.end && end > o.start)) continue;
-      out.push({
-        start,
-        end,
-        object: normalizeToken(m[1]!).replace(/\s+/g, ' '),
-        absent: isNegatedPossession(m[0]),
-      });
-    }
-  }
-  return out;
-}
-
 /**
  * Extract deliverables, named features, literal markup, single-page hints,
  * quantity ranges/ceilings/counts, and vague subjective adjectives.
@@ -110,6 +65,8 @@ export function extractScopeCandidates(
   profile: ReviewProfile,
   revision: number,
   skipUntrusted: boolean,
+  /** Candidate objects past this count would be discarded by the caller, so they are not kept. Flags are still computed. */
+  maxCandidates = Number.POSITIVE_INFINITY,
 ): {
   candidates: CandidateFinding[];
   isSinglePage: boolean;
@@ -122,6 +79,9 @@ export function extractScopeCandidates(
   pageList?: PageList;
 } {
   const candidates: CandidateFinding[] = [];
+  const emit = (c: CandidateFinding): void => {
+    if (candidates.length < maxCandidates) candidates.push(c);
+  };
   const sets = getCompiledProfileSets(profile);
   const tokens = clause.tokens;
   const clauseNorm = normalizeToken(clause.text);
@@ -143,7 +103,7 @@ export function extractScopeCandidates(
   // 1. Vague subjective adjectives (e.g. "modern", "nice") -> always unclear needing reference
   for (const tok of tokens) {
     if (sets.vagueSet.has(tok.norm)) {
-      candidates.push({
+      emit({
         topic: { field: 'design_direction', subject: 'design', phase: 'launch' },
         kind: 'unclear',
         value: tok.raw,
@@ -167,7 +127,7 @@ export function extractScopeCandidates(
   // 2. Literal HTML-like markup (e.g. <b>SALE</b>) — safely preserved as literal text requirement
   for (const tok of tokens) {
     if (tok.raw.startsWith('<') && tok.raw.includes('>')) {
-      candidates.push({
+      emit({
         topic: { field: 'feature', subject: `literal_${tok.norm}`, phase: phaseLabel },
         kind: 'confirmed',
         scope: 'included',
@@ -187,9 +147,9 @@ export function extractScopeCandidates(
   let matchedQuantitySpan: { start: number; end: number } | null = null;
 
   // Dash ranges ("3-5 pages", "3–5 pages") are normalised exactly like "3 to 5 pages"; the tokenizer reads "3-5" as one token.
-  const dashRangeSpans: Array<{ start: number; end: number }> = [];
-  const numAlt = `\\d+|${NUMBER_WORD_ALT}`;
-  const dashRangeRe = new RegExp(`(?<![\\d/-])(${numAlt})\\s*[-\u2010-\u2015\u2212]\\s*(${numAlt})\\s+([A-Za-z]+)`, 'gi');
+  const dashRangeSpans = new IntervalSet();
+  const dashRangeRe = DASH_RANGE_RE;
+  dashRangeRe.lastIndex = 0;
   let dm: RegExpExecArray | null;
   while ((dm = dashRangeRe.exec(clause.text)) !== null) {
     const unit = normalizeToken(dm[3]!);
@@ -197,8 +157,8 @@ export function extractScopeCandidates(
     const absStart0 = clause.start + dm.index;
     if (isUnsupportedNumberWord(dm[1]!, dm[2]!) && /^[A-Za-z]+\s*[-\u2010-\u2015\u2212]\s*[A-Za-z]+/.test(dm[0])) {
       // "twenty-five pages" is one written number, not the range 20 to 5.
-      dashRangeSpans.push({ start: absStart0, end: absStart0 + dm[0].length });
-      candidates.push(unsupportedQuantity(clause, absStart0, absStart0 + dm[0].length, unit, phaseLabel, revision, clauseSpan));
+      dashRangeSpans.add(absStart0, absStart0 + dm[0].length);
+      emit(unsupportedQuantity(clause, absStart0, absStart0 + dm[0].length, unit, phaseLabel, revision, clauseSpan));
       continue;
     }
     const lo = parseNumberText(normalizeToken(dm[1]!))!;
@@ -206,8 +166,8 @@ export function extractScopeCandidates(
     const absStart = clause.start + dm.index;
     const absEnd = absStart + dm[0].length;
     if (lo > hi) {
-      dashRangeSpans.push({ start: absStart, end: absEnd });
-      candidates.push({
+      dashRangeSpans.add(absStart, absEnd);
+      emit({
         topic: { field: 'page_count', subject: 'site', phase: phaseLabel },
         kind: 'unclear',
         value: dm[0],
@@ -222,11 +182,11 @@ export function extractScopeCandidates(
       continue;
     }
     const rangeText = dm[0];
-    dashRangeSpans.push({ start: absStart, end: absEnd });
+    dashRangeSpans.add(absStart, absEnd);
     matchedQuantitySpan = { start: absStart, end: absEnd };
     const isPages = unit.startsWith('page');
     if (isPages) isSiteRequest = true;
-    candidates.push({
+    emit({
       topic: { field: isPages ? 'page_count' : 'quantity', subject: isPages ? 'site' : unit, phase: phaseLabel },
       kind: 'confirmed',
       scope: 'included',
@@ -243,7 +203,7 @@ export function extractScopeCandidates(
   for (let i = 0; i < tokens.length; i++) {
     const t0 = tokens[i];
     if (!t0) continue;
-    if (overlapsAny(t0.start, t0.end, dashRangeSpans)) continue;
+    if (dashRangeSpans.overlaps(t0.start, t0.end)) continue;
 
     // Written numbers the parser does not read ("thirty pages", "twenty five pages") stay visible for clarification
     // instead of being dropped or read as only their last word.
@@ -251,7 +211,7 @@ export function extractScopeCandidates(
       const compound = t0.norm === 'twenty';
       const unitTok = tokens[compound ? i + 2 : i + 1];
       if (unitTok && unitSet.has(unitTok.norm)) {
-        candidates.push(unsupportedQuantity(clause, t0.start, unitTok.end, unitTok.norm, phaseLabel, revision, clauseSpan));
+        emit(unsupportedQuantity(clause, t0.start, unitTok.end, unitTok.norm, phaseLabel, revision, clauseSpan));
         i += compound ? 2 : 1;
         continue;
       }
@@ -269,7 +229,7 @@ export function extractScopeCandidates(
         matchedQuantitySpan = { start: t0.start, end: tUnit.end };
         const isPages = tUnit.norm.startsWith('page');
         if (isPages) isSiteRequest = true;
-        candidates.push({
+        emit({
           topic: {
             field: isPages ? 'page_count' : 'quantity',
             subject: isPages ? 'site' : tUnit.norm,
@@ -299,7 +259,7 @@ export function extractScopeCandidates(
         matchedQuantitySpan = { start: t0.start, end: tu.end };
         const isPages = tu.norm.startsWith('page');
         if (isPages) isSiteRequest = true;
-        candidates.push({
+        emit({
           topic: {
             field: isPages ? 'page_count' : 'quantity',
             subject: isPages ? 'site' : tu.norm,
@@ -336,7 +296,7 @@ export function extractScopeCandidates(
         const refStart = clause.phase === 'phase_two' ? clause.start : t0.start;
         const refEnd = clause.phase === 'phase_two' ? clause.end : tNext.end;
         const val = clause.phase === 'phase_two' ? `Phase two expands to ${countText}` : `${countText} (${phaseLabel})`;
-        candidates.push({
+        emit({
           topic: { field: 'page_count', subject: 'site', phase: phaseLabel },
           kind: 'confirmed',
           scope: 'included',
@@ -380,11 +340,8 @@ export function extractScopeCandidates(
 
   // Assets the client supplies or already has ("We will provide the logo and photos", "We already have a logo")
   // are dependencies, not work to create, so they never become deliverables (P1-2).
-  const assetObjectSpans = findAssetObjectSpans(clause.text, clause.start, profile.dictionaries);
-  const usedDeliverableRanges: Array<{ start: number; end: number }> = [];
-  const possessionSpans = findPossessionSpans(clause.text, clause.start);
-  // The same owned-object spans decide for deliverables and features: a thing the client already has is context, not work.
-  const ownedSpans = assetObjectSpans.filter((a) => a.actor === 'Existing');
+  const { assetIndex, possessionIndex, absentIndex, ownedIndex } = getClauseSpans(clause, profile);
+  const usedDeliverableRanges = new IntervalSet();
   const includesOwned = INCLUDE_OWNED_RE.test(clause.text);
   for (const pat of deliverablePatterns) {
     pat.re.lastIndex = 0;
@@ -392,14 +349,14 @@ export function extractScopeCandidates(
     while ((m = pat.re.exec(clause.text)) !== null) {
       const start = clause.start + m.index;
       const end = start + m[0].length;
-      if (overlapsAny(start, end, usedDeliverableRanges)) continue;
-      if (pat.nonSite && overlapsAny(start, end, assetObjectSpans)) continue;
+      if (usedDeliverableRanges.overlaps(start, end)) continue;
+      if (pat.nonSite && assetIndex.overlaps(start, end)) continue;
       // "We already have a website": existing state, not a requested deliverable (F3).
-      if (overlapsAny(start, end, possessionSpans)) continue;
+      if (possessionIndex.overlaps(start, end)) continue;
       // Avoid emitting "site" deliverable inside a page_count phrase like "Build a site with 3 to 5 pages" only if overlapping count
       if (matchedQuantitySpan && start >= matchedQuantitySpan.start && end <= matchedQuantitySpan.end) continue;
       // Avoid emitting "logo" twice when "one SVG logo" matched
-      usedDeliverableRanges.push({ start, end });
+      usedDeliverableRanges.add(start, end);
       if (pat.isSite) isSiteRequest = true;
       if (pat.single) isSinglePage = true;
       if (pat.nonSite) isNonSiteRequest = true;
@@ -407,7 +364,7 @@ export function extractScopeCandidates(
 
       // Avoid emitting "site" deliverable when a sentence says "Launch the site on 29 February" without request verb?
       // Still useful as confirmed deliverable reference for BR-13!
-      candidates.push({
+      emit({
         topic: {
           field: 'deliverable',
           subject: pat.subject,
@@ -427,23 +384,23 @@ export function extractScopeCandidates(
   }
 
   // 5. Known features (menu, map, booking form, contact form, etc.) — pre-compiled longest match first
-  const usedFeatureRanges: Array<{ start: number; end: number }> = [];
+  const usedFeatureRanges = new IntervalSet();
   for (const { canonical, re } of sets.knownFeatureRegexes) {
     re.lastIndex = 0;
     let m: RegExpExecArray | null;
     while ((m = re.exec(clause.text)) !== null) {
       const start = clause.start + m.index;
       const end = start + m[0].length;
-      if (overlapsAny(start, end, usedFeatureRanges)) continue;
-      if (overlapsAny(start, end, usedDeliverableRanges)) continue;
+      if (usedFeatureRanges.overlaps(start, end)) continue;
+      if (usedDeliverableRanges.overlaps(start, end)) continue;
       // "We don't have a blog": the client lacks it, which is not a request for it.
-      if (overlapsAny(start, end, possessionSpans.filter((p) => p.absent))) continue;
-      usedFeatureRanges.push({ start, end });
+      if (absentIndex.overlaps(start, end)) continue;
+      usedFeatureRanges.add(start, end);
 
       // "We have a logo and a menu": the menu exists already. It becomes a feature only with its own inclusion wording
       // ("... and want it displayed"); otherwise the reviewer is asked whether it should appear.
-      if (!includesOwned && overlapsAny(start, end, ownedSpans)) {
-        candidates.push({
+      if (!includesOwned && ownedIndex.overlaps(start, end)) {
+        emit({
           topic: { field: 'feature', subject: canonical, phase: phaseLabel },
           kind: 'unclear',
           value: canonical,
@@ -460,7 +417,7 @@ export function extractScopeCandidates(
 
       if (canonical === 'menu') hasMenu = true;
 
-      candidates.push({
+      emit({
         topic: {
           field: 'feature',
           subject: canonical,
@@ -486,11 +443,11 @@ export function extractScopeCandidates(
 
   // 6. Conservative verb/object rule: "Create a wedding invitation suite" names something to make that no pattern knows.
   // The object is anchored to the real words and kept for review, never treated as a recognised deliverable.
-  if (!candidates.some((c) => ['feature', 'deliverable', 'page_count'].includes(c.topic.field)) && !clause.inquiry) {
+  if (!candidates.some((c) => NAMED_SCOPE_FIELDS.has(c.topic.field)) && !clause.inquiry) {
     const obj = findUnfamiliarObject(clause);
-    if (obj && !overlapsAny(obj.start, obj.end, assetObjectSpans) && !overlapsAny(obj.start, obj.end, possessionSpans)) {
+    if (obj && !assetIndex.overlaps(obj.start, obj.end) && !possessionIndex.overlaps(obj.start, obj.end)) {
       const text = sliceRange(clause, obj.start, obj.end);
-      candidates.push({
+      emit({
         topic: { field: 'deliverable', subject: normalizeToken(text).replace(/\s+/g, '_'), phase: phaseLabel },
         kind: 'unclear',
         value: text,
@@ -521,6 +478,7 @@ export function extractScopeCandidates(
   };
 }
 
+const NAMED_SCOPE_FIELDS: ReadonlySet<string> = new Set(['feature', 'deliverable', 'page_count']);
 const OBJECT_VERBS = new Set(['build', 'create', 'design', 'make', 'develop', 'produce']);
 const OBJECT_STOP_WORDS = new Set([
   'for', 'with', 'that', 'which', 'to', 'and', 'or', 'in', 'on', 'by', 'from', 'using', 'about', 'of', 'so', 'but',
@@ -572,8 +530,4 @@ function unsupportedQuantity(
 
 function sliceRange(clause: Clause, absStart: number, absEnd: number): string {
   return clause.text.slice(absStart - clause.start, absEnd - clause.start);
-}
-
-function overlapsAny(start: number, end: number, ranges: Array<{ start: number; end: number }>): boolean {
-  return ranges.some((r) => start < r.end && end > r.start);
 }

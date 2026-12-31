@@ -117,13 +117,6 @@ function findPostfixCueIndex(group: Token[]): number {
   return -1;
 }
 
-function isPrefixCueAt(group: Token[], i: number): boolean {
-  const n = group[i]?.norm;
-  if (!n) return false;
-  if (PREFIX_CUES.has(n) || CONTRACTION_NEGATIONS.has(n) || n === 'not') return true;
-  return n === 'leave' && findLeaveOutParticle(group, i) >= 0;
-}
-
 /** True when a negative predicate is itself negated ("not out of scope", "isn't excluded"): the item stays included. */
 function isDoubleNegated(group: Token[]): boolean {
   const idx = findPostfixCueIndex(group);
@@ -132,11 +125,6 @@ function isDoubleNegated(group: Token[]): boolean {
     if (NEGATORS.has(group[j]!.norm) && j !== idx) return true;
   }
   return false;
-}
-
-function hasNegativeCue(group: Token[]): boolean {
-  if (findPostfixCueIndex(group) >= 0 && !isDoubleNegated(group)) return true;
-  return group.some((_, i) => isPrefixCueAt(group, i));
 }
 
 function findNegationTokenIndex(
@@ -183,6 +171,92 @@ function findNegationTokenIndex(
   return postfix;
 }
 
+const POSTPOSED_TAIL_LEADS = new Set(['with', 'and', 'plus']);
+const NEVER = Number.POSITIVE_INFINITY;
+
+/**
+ * Per-group lookup tables that make every split decision O(1). All tables are filled in one pass over the tokens
+ * (the "leave ... out" particle search looks at most six tokens ahead), so splitting a group is O(T) overall.
+ */
+interface SplitIndex {
+  norms: string[];
+  /** First index >= k that opens an embedded exclusion ("with no X", "without X"). */
+  nextEmbedded: number[];
+  /** First index >= k holding an uncertainty lead ("maybe"). */
+  nextUncertain: number[];
+  /** Index of the "out" particle for a "leave" cue at k, or NEVER. */
+  leaveOut: number[];
+  /** Smallest index >= k at which a negative cue (prefix or postfix) is complete. */
+  readyFrom: number[];
+  /** Smallest completion index >= k of a postfix cue that is not the "not included" form. */
+  postfixFrom: number[];
+  /** Smallest completion index >= k of a "not included" / "isn't included" cue. */
+  notIncludedFrom: number[];
+}
+
+function buildSplitIndex(group: Token[]): SplitIndex {
+  const T = group.length;
+  const norms = group.map((t) => t.norm);
+  const nextEmbedded: number[] = new Array<number>(T + 3).fill(NEVER);
+  const nextUncertain: number[] = new Array<number>(T + 3).fill(NEVER);
+  const readyFrom: number[] = new Array<number>(T + 3).fill(NEVER);
+  const postfixFrom: number[] = new Array<number>(T + 3).fill(NEVER);
+  const notIncludedFrom: number[] = new Array<number>(T + 3).fill(NEVER);
+  const leaveOut: number[] = new Array<number>(T).fill(NEVER);
+  for (let i = T - 1; i >= 0; i--) {
+    const n = norms[i]!;
+    const next = norms[i + 1];
+    nextEmbedded[i] = (n === 'no' && i >= 1 && norms[i - 1] === 'with') || EMBEDDED_EXCLUSION_PREPOSITIONS.has(n) ? i : nextEmbedded[i + 1]!;
+    nextUncertain[i] = UNCERTAIN_LEADS.has(n) ? i : nextUncertain[i + 1]!;
+
+    let ready = NEVER;
+    if (PREFIX_CUES.has(n) || CONTRACTION_NEGATIONS.has(n) || n === 'not') ready = i;
+    else if (n === 'leave') {
+      const p = findLeaveOutParticle(group, i);
+      if (p >= 0) {
+        leaveOut[i] = p;
+        ready = p;
+      }
+    }
+    let postfix = NEVER;
+    if (POSTFIX_CUE_WORDS.has(n)) postfix = i;
+    else if (n === 'out' && next === 'of' && norms[i + 2] === 'scope') postfix = i + 2;
+    else if (n === 'left' && next === 'out') postfix = i + 1;
+    const notIncluded = next === 'included' && (n === 'not' || CONTRACTION_NEGATIONS.has(n)) ? i + 1 : NEVER;
+    postfixFrom[i] = Math.min(postfix, postfixFrom[i + 1]!);
+    notIncludedFrom[i] = Math.min(notIncluded, notIncludedFrom[i + 1]!);
+    readyFrom[i] = Math.min(ready, postfix, readyFrom[i + 1]!);
+  }
+  return { norms, nextEmbedded, nextUncertain, leaveOut, readyFrom, postfixFrom, notIncludedFrom };
+}
+
+/** First comma / "and" in (lo, hi-1) where the intent changes, or -1. Mirrors the head/tail cue rules on index ranges. */
+function findIntentChange(group: Token[], ix: SplitIndex, lo: number, hi: number): number {
+  const { norms } = ix;
+  const headNegativeAfter = ix.readyFrom[lo]!;
+  const headStartsUncertain = UNCERTAIN_LEADS.has(norms[lo]!);
+  const firstUncertain = ix.nextUncertain[lo]!;
+  for (let j = lo + 1; j < hi - 1; j++) {
+    const tok = group[j]!;
+    if (tok.raw !== ',' && tok.norm !== 'and') continue;
+    const t = j + 1;
+    const tailNorm = norms[t]!;
+    // Negative cue fully inside head [lo, j).
+    const headNegative = headNegativeAfter < j;
+    const leave = ix.leaveOut[t]!;
+    const tailStartsNegative =
+      PREFIX_CUES.has(tailNorm) || CONTRACTION_NEGATIONS.has(tailNorm) || tailNorm === 'not' || (tailNorm === 'leave' && leave < hi);
+    const tailStartsPositive = POSITIVE_TAIL_STARTERS.has(tailNorm);
+    const tailStartsUncertain = !headStartsUncertain && firstUncertain >= j && UNCERTAIN_LEADS.has(tailNorm);
+    const tailHasPostposedNegative =
+      !headNegative && POSTPOSED_TAIL_LEADS.has(tailNorm) && (ix.postfixFrom[t]! < hi || ix.notIncludedFrom[t + 1]! < hi);
+    if ((!headNegative && tailStartsNegative) || (headNegative && tailStartsPositive) || tailHasPostposedNegative || tailStartsUncertain) {
+      return j;
+    }
+  }
+  return -1;
+}
+
 /**
  * Split a token group where the intent changes inside one sentence (B06, P0-3):
  *  - "Build a website with no map or login." -> ["Build a website"] + ["no map or login"]
@@ -191,46 +265,34 @@ function findNegationTokenIndex(
  *  - "No map, just a menu."                  -> negative head + positive tail
  *  - "Build a site and exclude the map."     -> positive head + negative tail
  * A list that shares one negative ("No login, map or menu") is never split.
+ *
+ * Works on index ranges of one precomputed table, so a group of T tokens is split in O(T) with each token
+ * copied into exactly one output piece. Piece boundaries match the earlier recursive head/tail copying exactly.
  */
 function splitEmbeddedNegations(group: Token[]): Token[][] {
-  for (let i = 2; i < group.length; i++) {
-    const tok = group[i]!;
-    const prev = group[i - 1];
-    // "with no map or login"
-    if (tok.norm === 'no' && prev?.norm === 'with' && i >= 2) {
-      const head = group.slice(0, i - 1);
-      const tail = group.slice(i);
-      if (head.length > 0 && tail.length > 0) return [...splitEmbeddedNegations(head), ...splitEmbeddedNegations(tail)];
+  const T = group.length;
+  if (T < 3) return [group];
+  const ix = buildSplitIndex(group);
+  const pieces: Token[][] = [];
+  const stack: Array<[number, number]> = [[0, T]];
+  while (stack.length > 0) {
+    const [lo, hi] = stack.pop()!;
+    // "with no map or login" / "without login" / "excluding payments" / "except chat" (needs two tokens before the cue).
+    const embedded = lo + 2 < hi ? ix.nextEmbedded[lo + 2]! : NEVER;
+    if (embedded < hi) {
+      const headEnd = ix.norms[embedded] === 'no' && ix.norms[embedded - 1] === 'with' ? embedded - 1 : embedded;
+      stack.push([embedded, hi], [lo, headEnd]);
+      continue;
     }
-    // "without login" / "excluding payments" / "except chat"
-    if (EMBEDDED_EXCLUSION_PREPOSITIONS.has(tok.norm)) {
-      const head = group.slice(0, i);
-      const tail = group.slice(i);
-      if (head.length > 0 && tail.length > 0) return [...splitEmbeddedNegations(head), ...splitEmbeddedNegations(tail)];
+    // Change of intent across a comma or "and".
+    const j = findIntentChange(group, ix, lo, hi);
+    if (j >= 0) {
+      stack.push([j + 1, hi], [lo, j]);
+      continue;
     }
+    pieces.push(lo === 0 && hi === T ? group : group.slice(lo, hi));
   }
-
-  // Change of intent across a comma or "and".
-  for (let i = 1; i < group.length - 1; i++) {
-    const tok = group[i]!;
-    if (tok.raw !== ',' && tok.norm !== 'and') continue;
-    const head = group.slice(0, i);
-    const tail = group.slice(i + 1);
-    if (head.length === 0 || tail.length === 0) continue;
-    const headNegative = hasNegativeCue(head);
-    const tailStartsNegative = isPrefixCueAt(tail, 0);
-    const tailStartsPositive = POSITIVE_TAIL_STARTERS.has(tail[0]!.norm);
-    // "A 3-page website, with login not included": the postposed negative predicate belongs to the tail only.
-    // "We need a website, maybe a map": the hedge applies to the map only.
-    const tailStartsUncertain =
-      !UNCERTAIN_LEADS.has(head[0]!.norm) && !head.some((t) => UNCERTAIN_LEADS.has(t.norm)) && UNCERTAIN_LEADS.has(tail[0]!.norm);
-    const tailHasPostposedNegative =
-      !headNegative && ['with', 'and', 'plus'].includes(tail[0]!.norm) && findPostfixCueIndex(tail) >= 0;
-    if ((!headNegative && tailStartsNegative) || (headNegative && tailStartsPositive) || tailHasPostposedNegative || tailStartsUncertain) {
-      return [...splitEmbeddedNegations(head), ...splitEmbeddedNegations(tail)];
-    }
-  }
-  return [group];
+  return pieces;
 }
 
 /**
@@ -288,6 +350,8 @@ export function splitIntoClauses(
   sentenceIndex: number,
   profile: ReviewProfile,
   revision: number,
+  /** Most candidates worth emitting; clauses are still returned, but candidate objects stop after this many. */
+  maxCandidates = Number.POSITIVE_INFINITY,
 ): {
   clauses: Clause[];
   candidates: CandidateFinding[];
@@ -295,7 +359,6 @@ export function splitIntoClauses(
   nonEnglishHits: number;
   hasSpeakerLabel: boolean;
 } {
-  const dict = profile.dictionaries;
   const sets = getCompiledProfileSets(profile);
   const normText = normalizeToken(segment.text);
 
@@ -404,28 +467,24 @@ export function splitIntoClauses(
     };
     clauses.push(clauseObj);
 
+    // Candidate objects past the caller's budget would be discarded, so they are not built.
+    const budgetLeft = candidates.length < maxCandidates;
+
     // Emit explicit exclusions per matched feature (e.g. "no map or login" -> map excluded, login excluded)
-    if (hasExclusion && !uncertain && !conditional && !speakerPrefix && !hasPromptInjection) {
+    if (budgetLeft && hasExclusion && !uncertain && !conditional && !speakerPrefix && !hasPromptInjection) {
       // Prefix cues ("no map") scope over the words after them; postfix cues ("map is out of scope") over the words before.
       const scopedNorm = normalizeToken(
         (isPostfixCue ? group.slice(0, negIndex) : group.slice(negIndex)).map((t) => t.raw).join(' '),
       );
       const matchedSubjects: string[] = [];
 
-      for (const fk of sets.knownFeatureKeysSorted) {
-        const re = new RegExp(`\\b${fk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-        if (re.test(scopedNorm)) {
-          const canonical = dict.knownFeatures[fk] ?? fk;
-          if (!matchedSubjects.includes(canonical)) matchedSubjects.push(canonical);
-        }
+      // Stateless (non-global) compiled tests, so no lastIndex needs resetting.
+      for (const { canonical, re } of sets.knownFeatureTests) {
+        if (re.test(scopedNorm) && !matchedSubjects.includes(canonical)) matchedSubjects.push(canonical);
       }
       if (matchedSubjects.length === 0) {
-        for (const fk of sets.knownFeatureKeysSorted) {
-          const re = new RegExp(`\\b${fk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-          if (re.test(clauseNorm)) {
-            const canonical = dict.knownFeatures[fk] ?? fk;
-            if (!matchedSubjects.includes(canonical)) matchedSubjects.push(canonical);
-          }
+        for (const { canonical, re } of sets.knownFeatureTests) {
+          if (re.test(clauseNorm) && !matchedSubjects.includes(canonical)) matchedSubjects.push(canonical);
         }
       }
       if (isExceptCue && matchedSubjects.length === 0) {
@@ -478,12 +537,12 @@ export function splitIntoClauses(
       }
     }
 
-    if (!hasExclusion && (conditional || uncertain) && !speakerPrefix && !hasPromptInjection) {
+    if (budgetLeft && !hasExclusion && (conditional || uncertain) && !speakerPrefix && !hasPromptInjection) {
       let subject = 'optional_item';
       let hasKnownFeature = false;
-      for (const fk of sets.knownFeatureKeysSorted) {
-        if (clauseNorm.includes(normalizeToken(fk))) {
-          subject = dict.knownFeatures[fk] ?? fk;
+      for (const { canonical, norm } of sets.knownFeatureTests) {
+        if (clauseNorm.includes(norm)) {
+          subject = canonical;
           hasKnownFeature = true;
           break;
         }

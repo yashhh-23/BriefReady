@@ -14,7 +14,8 @@ import { detectMissingGaps } from './gaps';
 import { groupCandidates } from './group';
 import { extractOwnershipCandidates } from './rules/ownership';
 import { splitIntoClauses } from './rules/polarity';
-import { EXISTING_ASSET_ASK, INCLUDE_PRONOUN_RE, extractScopeCandidates, findPossessionSpans, type PageList } from './rules/scope';
+import { getClauseSpans } from './rules/clauseSpans';
+import { EXISTING_ASSET_ASK, INCLUDE_PRONOUN_RE, extractScopeCandidates, type PageList } from './rules/scope';
 import { detectPastDates, extractTimeAndCostCandidates } from './rules/time';
 import { segmentSource } from './segment';
 import { tokenizeSentence } from './tokenize';
@@ -197,7 +198,10 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
   for (let i = 0; i < sentences.length; i++) {
     const seg = sentences[i]!;
     const tokens = tokenizeSentence(seg, i);
-    const polarityResult = splitIntoClauses(seg, tokens, i, profile, revision);
+    // Extraction budget: one more than the cap is enough to know the cap was exceeded. Each rule below stops
+    // building candidates once the remaining budget is spent, so a flood of matches does bounded work.
+    const budget = () => MAX_AUTO_CANDIDATES + 1 - allCandidates.length;
+    const polarityResult = splitIntoClauses(seg, tokens, i, profile, revision, budget());
 
     if (polarityResult.hasPromptInjection) {
       hasPromptInjection = true;
@@ -224,14 +228,14 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
     const sentenceAbsent: string[] = [];
     const sentenceAsks: CandidateFinding[] = [];
     for (const clause of polarityResult.clauses) {
-      for (const p of findPossessionSpans(clause.text, clause.start)) {
-        if (p.absent) sentenceAbsent.push(p.object);
-      }
+      sentenceAbsent.push(...getClauseSpans(clause, profile).absentObjects);
       if (clause.polarity === 'included' && !clause.uncertain && !clause.conditional && !clause.inquiry) {
         const one = resolveBuildOne(clause.text, clause.start, absentObjects, revision);
         if (one) allCandidates.push(one);
       }
-      const scopeRes = extractScopeCandidates(clause, profile, revision, false);
+      // "Please display it." may remove an earlier question while resolving "it", so that clause is not capped.
+      const scopeBudget = INCLUDE_PRONOUN_RE.test(clause.text) ? Number.POSITIVE_INFINITY : budget();
+      const scopeRes = extractScopeCandidates(clause, profile, revision, false, scopeBudget);
       if (scopeRes.isSinglePage) isSinglePage = true;
       if (scopeRes.isSiteRequest) isSiteRequest = true;
       if (scopeRes.isNonSiteRequest) isNonSiteRequest = true;
@@ -249,8 +253,9 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
           if (resolved.topic.subject === 'menu') hasMenu = true;
         }
       }
-      allCandidates.push(...extractTimeAndCostCandidates(clause, profile, revision, false));
-      allCandidates.push(...extractOwnershipCandidates(clause, profile, revision, false));
+      // Nothing removes candidates after this point in the clause, so once the budget is spent the rest is skipped.
+      if (budget() > 0) allCandidates.push(...extractTimeAndCostCandidates(clause, profile, revision, false, budget()));
+      if (budget() > 0) allCandidates.push(...extractOwnershipCandidates(clause, profile, revision, false, budget()));
 
       // Detect the 401st hit accurately so exactly 400 hits does not falsely report truncation.
       if (allCandidates.length > MAX_AUTO_CANDIDATES) {
@@ -331,10 +336,12 @@ function finalizeAnalysis(
     revision: number;
     profile: ReviewProfile;
     nextId: () => string;
-    durationMs: number;
+    /** Start of the whole analysis, so the reported duration covers grouping, classification and gap detection. */
+    startedAt: number;
+    collectionMs: number;
   },
 ): AnalysisResult {
-  const { source, revision, profile, nextId, durationMs } = options;
+  const { source, revision, profile, nextId, startedAt, collectionMs } = options;
   const grouped = groupCandidates(collected.candidates);
   const suggestedProfile: ProfileId = collected.isSiteRequest ? 'website' : 'general';
   const decisions = classifyToDecisions(grouped, nextId);
@@ -417,25 +424,32 @@ function finalizeAnalysis(
     unclassified: collected.unclassified,
     diagnostics,
     truncatedMatches: collected.truncatedMatches,
-    durationMs,
+    durationMs: Math.max(0, now() - startedAt),
+    collectionMs,
   };
+}
+
+function now(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
 /**
  * Pure, deterministic local analysis entry point.
  */
 export function analyzeRequest(options: AnalyzeOptions): AnalysisResult {
-  const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const t0 = now();
   let localSeq = 0;
   const nextId = options.nextId ?? (() => `d-${options.revision}-${++localSeq}`);
 
   const collected = collectCandidates(options);
-  const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const collectionMs = Math.max(0, now() - t0);
+  // durationMs is read inside finalizeAnalysis, after grouping, classification and gap detection.
   return finalizeAnalysis(collected, {
     source: options.source,
     revision: options.revision,
     profile: options.profile,
     nextId,
-    durationMs: Math.max(0, t1 - t0),
+    startedAt: t0,
+    collectionMs,
   });
 }

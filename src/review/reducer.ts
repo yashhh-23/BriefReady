@@ -3,7 +3,7 @@ import { LAUNCH_CUE_RE, PHASE_TWO_CUE_RE } from '../domain/phase';
 import { extractQuantitiesAndCurrencies, findScopeConflicts, isGroundedInRefs } from '../domain/invariants';
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
-import { findQuestionGroup, selectQuestionGroups } from './questionGroups';
+import { findQuestionGroup, selectQuestionPartition } from './questionGroups';
 
 const IDLE_AI_BANNER = { status: 'idle' as const, provider: null, message: null };
 
@@ -864,7 +864,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     }
 
     case 'MOVE_QUESTION': {
-      const visible = selectQuestionGroups(state).filter((g) => !g.hidden);
+      const visible = selectQuestionPartition(state).visible;
       const idx = visible.findIndex((g) => g.id === action.decisionId || g.decisionIds.includes(action.decisionId));
       if (idx < 0) return state;
       const targetIdx = action.direction === 'up' ? idx - 1 : idx + 1;

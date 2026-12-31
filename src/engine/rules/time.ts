@@ -9,6 +9,7 @@ import {
   parseAmountValue,
 } from '../../domain/quantities';
 import type { CandidateFinding, Diagnostic, ReviewProfile } from '../../domain/types';
+import { IntervalSet } from './intervals';
 import type { Clause } from './polarity';
 import { getCompiledProfileSets } from './profileCache';
 
@@ -88,7 +89,18 @@ const UNPARSEABLE_SUFFIX_MONEY_RE = new RegExp(
 // "and" only joins a range after "between" ("between INR 40,000 and INR 60,000"); otherwise it lists separate things.
 const RANGE_CONNECTOR_RE = new RegExp(String.raw`^\s*(?:([${DASHES}])|(to)|(and))\s*`, 'i');
 const BARE_AMOUNT_RE = new RegExp(String.raw`^(${NUM_PATTERN})${AMOUNT_END}`, 'i');
-const BETWEEN_BEFORE_RE = /\bbetween\s+$/i;
+/**
+ * "between " right before `start`, or null. Looks backwards from `start` only (never slices or rescans the whole
+ * text), so finding it for every amount stays linear. `index` is where the word "between" begins.
+ */
+function betweenBefore(text: string, start: number): { index: number } | null {
+  let j = start;
+  while (j > 0 && /\s/.test(text[j - 1]!)) j--;
+  if (j === start || j < 7) return null;
+  if (text.slice(j - 7, j).toLowerCase() !== 'between') return null;
+  if (j - 8 >= 0 && /\w/.test(text[j - 8]!)) return null;
+  return { index: j - 7 };
+}
 // A bare second endpoint followed by one of these is a count of something else ("₹50,000 and 5 pages"), not an amount.
 const NON_MONEY_UNITS = new Set([
   'page', 'pages', 'week', 'weeks', 'day', 'days', 'month', 'months', 'year', 'years', 'hour', 'hours', 'minute', 'minutes',
@@ -138,6 +150,9 @@ function findMoneyPhrases(text: string, unitSet: ReadonlySet<string>): MoneyPhra
     }
   }
   endpoints.sort((a, b) => a.start - b.start || b.end - a.end);
+  // Longest endpoint per start offset (the sort puts it first), so chaining a range's second endpoint is a lookup.
+  const endpointAt = new Map<number, Endpoint>();
+  for (const e of endpoints) if (!endpointAt.has(e.start)) endpointAt.set(e.start, e);
 
   const phrases: MoneyPhrase[] = [];
   let cursor = 0;
@@ -148,14 +163,14 @@ function findMoneyPhrases(text: string, unitSet: ReadonlySet<string>): MoneyPhra
     let start = first.start;
     let nums = [first.num];
     const currencies: Array<string | undefined> = [first.currency];
-    const between = BETWEEN_BEFORE_RE.exec(text.slice(0, start));
+    const between = betweenBefore(text, start);
 
     const rest = text.slice(end);
     const conn = RANGE_CONNECTOR_RE.exec(rest);
     // "and" is a range connector only with "between" before the first endpoint.
     if (conn && (!conn[3] || between)) {
       const afterConn = end + conn[0].length;
-      const next = endpoints.find((e) => e.start === afterConn);
+      const next = endpointAt.get(afterConn);
       if (next) {
         end = next.end;
         nums = [first.num, next.num];
@@ -206,20 +221,36 @@ function findMoneyPhrases(text: string, unitSet: ReadonlySet<string>): MoneyPhra
   }
 
   // Anything money-like that the strict patterns skipped must be clarified, never silently shortened.
+  const taken = IntervalSet.from(phrases);
   for (const re of [UNPARSEABLE_MONEY_RE, UNPARSEABLE_SUFFIX_MONEY_RE]) {
     re.lastIndex = 0;
     let um: RegExpExecArray | null;
     while ((um = re.exec(text)) !== null) {
       const s = um.index;
       const e = s + um[0].length;
-      if (phrases.some((p) => s < p.end && e > p.start)) continue;
+      if (taken.overlaps(s, e)) continue;
+      taken.add(s, e);
       phrases.push({ start: s, end: e, text: um[0].trim().replace(/[.,;:]+$/, ''), parseable: false, mixedCurrency: false, period: null });
     }
   }
   return phrases.sort((a, b) => a.start - b.start);
 }
 
-const FESTIVAL_TERMS = ['diwali', 'christmas', 'easter', 'eid', 'holi', 'new year', 'black friday'];
+/** Global and shared: reset lastIndex before each scan. */
+const RELATIVE_TIMING_RES: Array<{ re: RegExp; question: (v: string) => string }> = [
+  {
+    re: /\b(?:by|before|until|on|this\s+coming)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi,
+    question: (v) => `Which exact date do you mean by "${v}" (which ${v.split(/\s+/).pop()})?`,
+  },
+  {
+    re: new RegExp(String.raw`\b(?:in|within|after)\s+(?:about\s+|around\s+)?(?:\d+|a|an|${NUMBER_WORD_ALT})\s+(?:business\s+|working\s+)?(?:days?|weeks?|months?)\b`, 'gi'),
+    question: (v) => `"${v}" needs a starting point. What does the interval count from, and which calendar date does it end on?`,
+  },
+];
+
+const FESTIVAL_RES = ['diwali', 'christmas', 'easter', 'eid', 'holi', 'new year', 'black friday'].map(
+  (fest) => new RegExp(`\\b${escapeRegExp(fest)}\\b`, 'gi'),
+);
 
 /**
  * P2-3: nonblocking warning for valid absolute dates earlier than `today` (calendar day, local time).
@@ -282,6 +313,8 @@ export function extractTimeAndCostCandidates(
   profile: ReviewProfile,
   revision: number,
   skipUntrusted: boolean,
+  /** Stop after this many candidates; the caller discards anything beyond its budget. */
+  maxCandidates = Number.POSITIVE_INFINITY,
 ): CandidateFinding[] {
   const candidates: CandidateFinding[] = [];
   if (skipUntrusted || clause.speakerPrefix || clause.polarity === 'excluded') {
@@ -291,12 +324,12 @@ export function extractTimeAndCostCandidates(
   const dict = profile.dictionaries;
   const sets = getCompiledProfileSets(profile);
   const clauseNorm = normalizeToken(clause.text);
-  const usedRanges: Array<{ start: number; end: number }> = [];
+  const usedRanges = new IntervalSet();
   const clauseSpan = { revision, start: clause.start, end: clause.end };
   // The clause's phase is carried through every fact built from it, so "Budget ₹20,000 in phase 2" is a phase-two fact.
   const phaseLabel = topicPhaseOf(clause.phase);
 
-  const milestone = detectMilestone(clauseNorm, sets.assetKeysSorted, dict.assetTerms);
+  const milestone = detectMilestone(clauseNorm, sets.assetKeyTests, dict.assetTerms);
 
   // 1. Explicitly flexible timing
   for (const flex of sets.flexibleTimeNorms) {
@@ -332,6 +365,7 @@ export function extractTimeAndCostCandidates(
   const namedDates: Array<{ text: string; index: number; day: number; month: number | undefined; year: number }> = [];
   FULL_DATE_RE.lastIndex = 0;
   while ((m = FULL_DATE_RE.exec(clause.text)) !== null) {
+    if (candidates.length >= maxCandidates) return candidates;
     namedDates.push({
       text: m[0],
       index: m.index,
@@ -342,6 +376,7 @@ export function extractTimeAndCostCandidates(
   }
   MONTH_FIRST_DATE_RE.lastIndex = 0;
   while ((m = MONTH_FIRST_DATE_RE.exec(clause.text)) !== null) {
+    if (candidates.length >= maxCandidates) return candidates;
     namedDates.push({
       text: m[0],
       index: m.index,
@@ -352,16 +387,17 @@ export function extractTimeAndCostCandidates(
   }
   namedDates.sort((a, b) => a.index - b.index);
   for (const nd of namedDates) {
+    if (candidates.length >= maxCandidates) return candidates;
     const { day, month, year } = nd;
     const dateStart = clause.start + nd.index;
     const dateEnd = dateStart + nd.text.length;
-    if (overlapsAny(dateStart, dateEnd, usedRanges)) continue;
+    if (usedRanges.overlaps(dateStart, dateEnd)) continue;
     // "No later than 15 May 2027": keep the upper-bound wording with the date.
     const bound = DATE_BOUND_BEFORE_RE.exec(clause.text.slice(0, nd.index));
     const start = bound ? clause.start + bound.index : dateStart;
     const end = dateEnd;
     const shown = clause.text.slice(start - clause.start, end - clause.start);
-    usedRanges.push({ start, end });
+    usedRanges.add(start, end);
 
     const labelPrefix = milestone.charAt(0).toUpperCase() + milestone.slice(1);
     if (month && isValidCalendarDate(year, month, day)) {
@@ -397,13 +433,14 @@ export function extractTimeAndCostCandidates(
   // 3. ISO dates
   ISO_DATE_RE.lastIndex = 0;
   while ((m = ISO_DATE_RE.exec(clause.text)) !== null) {
+    if (candidates.length >= maxCandidates) return candidates;
     const year = Number.parseInt(m[1]!, 10);
     const month = Number.parseInt(m[2]!, 10);
     const day = Number.parseInt(m[3]!, 10);
     const start = clause.start + m.index;
     const end = start + m[0].length;
-    if (overlapsAny(start, end, usedRanges)) continue;
-    usedRanges.push({ start, end });
+    if (usedRanges.overlaps(start, end)) continue;
+    usedRanges.add(start, end);
 
     const valid = isValidCalendarDate(year, month, day);
     candidates.push({
@@ -424,10 +461,11 @@ export function extractTimeAndCostCandidates(
   // 4. Ambiguous slash dates
   SLASH_DATE_RE.lastIndex = 0;
   while ((m = SLASH_DATE_RE.exec(clause.text)) !== null) {
+    if (candidates.length >= maxCandidates) return candidates;
     const start = clause.start + m.index;
     const end = start + m[0].length;
-    if (overlapsAny(start, end, usedRanges)) continue;
-    usedRanges.push({ start, end });
+    if (usedRanges.overlaps(start, end)) continue;
+    usedRanges.add(start, end);
 
     candidates.push({
       topic: { field: 'date', subject: milestone, phase: phaseLabel },
@@ -444,13 +482,14 @@ export function extractTimeAndCostCandidates(
   }
 
   // 5. Relative timing phrases
-  for (const term of sets.relativeTimeTermsSorted) {
-    const re = new RegExp(`\\b${escapeRegExp(term)}\\b`, 'gi');
+  for (const re of sets.relativeTimeRegexes) {
+    re.lastIndex = 0;
     while ((m = re.exec(clause.text)) !== null) {
+      if (candidates.length >= maxCandidates) return candidates;
       const start = clause.start + m.index;
       const end = start + m[0].length;
-      if (overlapsAny(start, end, usedRanges)) continue;
-      usedRanges.push({ start, end });
+      if (usedRanges.overlaps(start, end)) continue;
+      usedRanges.add(start, end);
 
       candidates.push({
         topic: { field: 'date', subject: milestone, phase: phaseLabel },
@@ -470,23 +509,14 @@ export function extractTimeAndCostCandidates(
 
   // 5a. Relative timing without an absolute anchor: "by Friday", "due in two weeks", "Delivery in 2 weeks".
   // The wording is kept as evidence and a clarifying question is raised; no date is ever inferred from the reviewer's clock.
-  const relativeTimingRes: Array<{ re: RegExp; question: (v: string) => string }> = [
-    {
-      re: /\b(?:by|before|until|on|this\s+coming)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi,
-      question: (v) => `Which exact date do you mean by "${v}" (which ${v.split(/\s+/).pop()})?`,
-    },
-    {
-      re: new RegExp(String.raw`\b(?:in|within|after)\s+(?:about\s+|around\s+)?(?:\d+|a|an|${NUMBER_WORD_ALT})\s+(?:business\s+|working\s+)?(?:days?|weeks?|months?)\b`, 'gi'),
-      question: (v) => `"${v}" needs a starting point. What does the interval count from, and which calendar date does it end on?`,
-    },
-  ];
-  for (const { re, question } of relativeTimingRes) {
+  for (const { re, question } of RELATIVE_TIMING_RES) {
     re.lastIndex = 0;
     while ((m = re.exec(clause.text)) !== null) {
+      if (candidates.length >= maxCandidates) return candidates;
       const start = clause.start + m.index;
       const end = start + m[0].length;
-      if (overlapsAny(start, end, usedRanges)) continue;
-      usedRanges.push({ start, end });
+      if (usedRanges.overlaps(start, end)) continue;
+      usedRanges.add(start, end);
 
       candidates.push({
         topic: { field: 'date', subject: milestone, phase: phaseLabel },
@@ -504,13 +534,14 @@ export function extractTimeAndCostCandidates(
   }
 
   // 5b. Unresolved festival dates
-  for (const fest of FESTIVAL_TERMS) {
-    const re = new RegExp(`\\b${escapeRegExp(fest)}\\b`, 'gi');
+  for (const re of FESTIVAL_RES) {
+    re.lastIndex = 0;
     while ((m = re.exec(clause.text)) !== null) {
+      if (candidates.length >= maxCandidates) return candidates;
       const start = clause.start + m.index;
       const end = start + m[0].length;
-      if (overlapsAny(start, end, usedRanges)) continue;
-      usedRanges.push({ start, end });
+      if (usedRanges.overlaps(start, end)) continue;
+      usedRanges.add(start, end);
 
       candidates.push({
         topic: { field: 'date', subject: milestone, phase: phaseLabel },
@@ -535,14 +566,15 @@ export function extractTimeAndCostCandidates(
   const moneyContext = buildMoneyContext(clause.text, isItemPriceContext);
   let previousPhraseEnd = 0;
   for (let pi = 0; pi < moneyPhrases.length; pi++) {
+    if (candidates.length >= maxCandidates) return candidates;
     const phrase = moneyPhrases[pi]!;
     const nextPhraseStart = moneyPhrases[pi + 1]?.start ?? clause.text.length;
     const prevEnd = previousPhraseEnd;
     previousPhraseEnd = Math.max(previousPhraseEnd, phrase.end);
     const start = clause.start + phrase.start;
     const end = clause.start + phrase.end;
-    if (overlapsAny(start, end, usedRanges)) continue;
-    usedRanges.push({ start, end });
+    if (usedRanges.overlaps(start, end)) continue;
+    usedRanges.add(start, end);
 
     if (!phrase.parseable) {
       candidates.push({
@@ -657,12 +689,13 @@ export function extractTimeAndCostCandidates(
   // 7. Budget without currency ("Budget 20k", "Budget is 50,000", "Budget 1,50,000")
   BUDGET_NO_CURRENCY_RE.lastIndex = 0;
   while ((m = BUDGET_NO_CURRENCY_RE.exec(clause.text)) !== null) {
+    if (candidates.length >= maxCandidates) return candidates;
     const amount = m[2]!;
     const amountOffset = m[0].lastIndexOf(amount);
     const start = clause.start + m.index + amountOffset;
     const end = start + amount.length;
-    if (overlapsAny(start, end, usedRanges)) continue;
-    usedRanges.push({ start, end });
+    if (usedRanges.overlaps(start, end)) continue;
+    usedRanges.add(start, end);
 
     candidates.push({
       topic: { field: 'budget', subject: 'currency', phase: phaseLabel },
@@ -684,6 +717,8 @@ export function extractTimeAndCostCandidates(
 const BUDGET_WORD_RE = /\b(?:budget|afford|invest(?:ment)?|allocat\w+|(?:can|will|could|would|willing\s+to|ready\s+to|plan\s+to)\s+(?:pay|spend)|spend(?:ing)?\s+(?:up\s+to|about|around)?)\b/i;
 const PROJECT_NOUN = String.raw`(?:web\s*site|site|project|build|redesign|app|job|work|brochure|logo\s+design)`;
 const PROJECT_COST_RE = new RegExp(String.raw`\b${PROJECT_NOUN}\s+(?:will\s+|would\s+)?costs?\b|\b(?:pay|paying)\s+(?:you|us|up\s+to)\b`, 'i');
+const FOR_PROJECT_AFTER_RE = new RegExp(String.raw`^\s*(?:total\s+)?for\s+(?:the\s+|this\s+|a\s+|our\s+|my\s+)?${PROJECT_NOUN}\b`, 'i');
+const PROJECT_OR_BUILD_VERB_RE = new RegExp(String.raw`\b${PROJECT_NOUN}\b|\b(?:build|make|create|design|develop|redesign)\b`, 'i');
 const HISTORIC_RE = /\b(?:sold|sells?|selling|earned|revenue|profit|made|last\s+(?:year|month|quarter)|previous(?:ly)?|paid|spent|used\s+to|was|were|had|ticket|tickets)\b/i;
 const MONEY_RANGE_RE = /\d[\d,.]*\s*(?:lakhs?|lacs?|crores?|cr|thousand|million|mn|k|m)?\s*(?:[-\u2010-\u2015\u2212]|\bto\b|\band\b)\s*[^\d]{0,4}\d/i;
 const QUALIFIER_BEFORE_RE = /\b(?:up\s+to|under|around|about|max(?:imum)?|at\s+most)\s*$/i;
@@ -757,9 +792,9 @@ function classifyAmount(
 
   if (localHasBudget || ctx.hasBudgetWord) return 'budget';
   const after = clauseText.slice(phrase.end, phrase.end + LOCAL_WINDOW);
-  if (new RegExp(String.raw`^\s*(?:total\s+)?for\s+(?:the\s+|this\s+|a\s+|our\s+|my\s+)?${PROJECT_NOUN}\b`, 'i').test(after)) return 'budget';
+  if (FOR_PROJECT_AFTER_RE.test(after)) return 'budget';
   if (ctx.hasProjectCost) return 'budget';
-  if (/\bfor\s*$/i.test(before) && new RegExp(String.raw`\b${PROJECT_NOUN}\b|\b(?:build|make|create|design|develop|redesign)\b`, 'i').test(before)) return 'budget';
+  if (/\bfor\s*$/i.test(before) && PROJECT_OR_BUILD_VERB_RE.test(before)) return 'budget';
   if (ctx.hasHistoric) return 'historic';
   if (ctx.isItemPriceContext || ctx.hasCostWord) return 'item_price';
   // A stated range of money with no sales or item context reads as a spending range ("Between INR 40,000 and INR 60,000").
@@ -770,24 +805,20 @@ function classifyAmount(
 
 function detectMilestone(
   clauseNorm: string,
-  assetKeysSorted: string[],
+  assetKeyTests: ReadonlyArray<{ key: string; re: RegExp }>,
   assetTerms: Record<string, string>,
 ): string {
   if (/\bdraft\b|\bmockup\b|\bprototype\b|\bfirst\s+look\b/.test(clauseNorm)) return 'draft';
   if (/\blaunch\b|\bgo[- ]live\b|\brelease\b/.test(clauseNorm)) return 'launch';
 
-  for (const key of assetKeysSorted) {
-    if (new RegExp(`\\b${escapeRegExp(normalizeToken(key))}\\b`).test(clauseNorm)) {
+  for (const { key, re } of assetKeyTests) {
+    if (re.test(clauseNorm)) {
       if (!/\bdeliver\b|\bbuild\b|\bcreate\b|\bdesign\b|\bsite\b|\bwebsite\b|\bbrochure\b|\bproject\b/.test(clauseNorm)) {
         return assetTerms[key] ?? key;
       }
     }
   }
   return 'delivery';
-}
-
-function overlapsAny(start: number, end: number, ranges: Array<{ start: number; end: number }>): boolean {
-  return ranges.some((r) => start < r.end && end > r.start);
 }
 
 function escapeRegExp(s: string): string {

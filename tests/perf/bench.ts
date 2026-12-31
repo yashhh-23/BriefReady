@@ -178,8 +178,9 @@ export function buildGroupingState(n: number, distinctMilestones = 5): ReviewSta
 export function benchGrouping(n: number, runs: number): BenchResult {
   const state = buildGroupingState(n);
   let groups = 0;
+  // A fresh decision map per run is a cold derivation: the selector memoizes per state, so reusing one state would measure the cache.
   const run = () => {
-    groups = selectQuestionGroups(state).length;
+    groups = selectQuestionGroups({ ...state, byId: { ...state.byId } }).length;
   };
   const timing = timeRuns(run, runs);
   const counts = measureWork(run);

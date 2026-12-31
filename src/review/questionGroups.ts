@@ -70,7 +70,7 @@ function isOpen(d: Decision): boolean {
 }
 
 /** Open decisions in the user-controlled order (questionOrder, then any not yet listed by category and source order). */
-function orderedOpenDecisions(state: ReviewState): Decision[] {
+function orderedOpenDecisions(state: ReviewState, inOrder: Decision[]): Decision[] {
   const base = state.questionOrder.length > 0 ? state.questionOrder : state.orderedIds;
   const seen = new Set<string>();
   const out: Decision[] = [];
@@ -80,22 +80,24 @@ function orderedOpenDecisions(state: ReviewState): Decision[] {
     const d = state.byId[id];
     if (d && isOpen(d)) out.push(d);
   }
-  const extras = selectDecisionsInOrder(state)
+  const extras = inOrder
     .filter((d) => !seen.has(d.id) && isOpen(d))
     .sort((a, b) => CATEGORY_RANK[a.category] - CATEGORY_RANK[b.category] || a.sourceOrder - b.sourceOrder);
   return [...out, ...extras];
 }
 
 /** Competing unresolved dates for one milestone share a key and one combined question. */
-function competingDateTexts(decisions: Decision[]): Map<string, string> {
+function competingDateTexts(decisions: Decision[]): Map<string, { text: string; key: string }> {
   const byKey = new Map<string, Decision[]>();
   for (const d of decisions) {
     const f = d.finding;
     if (f.kind !== 'unclear' || f.topic.field !== 'date') continue;
     const key = `${f.topic.subject}|${f.topic.phase}`;
-    byKey.set(key, [...(byKey.get(key) ?? []), d]);
+    const members = byKey.get(key);
+    if (members) members.push(d);
+    else byKey.set(key, [d]);
   }
-  const out = new Map<string, string>();
+  const out = new Map<string, { text: string; key: string }>();
   for (const [key, group] of byKey) {
     const values = [
       ...new Set(
@@ -106,27 +108,90 @@ function competingDateTexts(decisions: Decision[]): Map<string, string> {
     const quoted = values.map((v) => `"${v}"`);
     const list = `${quoted.slice(0, -1).join(', ')} or ${quoted[quoted.length - 1]}`;
     const subject = group[0]!.finding.topic.subject.replace(/_/g, ' ');
-    out.set(key, `Which date applies to ${subject}: ${list}? Please give the exact date if it is a different one.`);
+    // The grouping key is computed once per milestone, not once per member of a long combined question.
+    const text = `Which date applies to ${subject}: ${list}? Please give the exact date if it is a different one.`;
+    out.set(key, { text, key: text.trim().toLowerCase() });
   }
   return out;
+}
+
+/** Visible and hidden question groups, derived once per relevant state and shared by every consumer. */
+export interface QuestionPartition {
+  /** Every group in display order. */
+  all: QuestionGroup[];
+  visible: QuestionGroup[];
+  hidden: QuestionGroup[];
+}
+
+interface PartitionEntry {
+  orderedIds: string[];
+  questionOrder: string[];
+  analyzedSource: string | null;
+  partition: QuestionPartition;
+}
+
+/**
+ * Memoized by the inputs the grouping reads: the decision map (decisions, reviewer overrides and hide flags),
+ * the decision order, the question order and the analyzed source. The reducer replaces `byId` on every decision
+ * change, so a new map always means a new partition. Entries hang off the `byId` object, so nothing outlives the
+ * state that produced it and no client text is kept in a global.
+ */
+const partitionCache = new WeakMap<object, PartitionEntry>();
+
+export function selectQuestionPartition(state: ReviewState): QuestionPartition {
+  const hit = partitionCache.get(state.byId);
+  if (
+    hit &&
+    hit.orderedIds === state.orderedIds &&
+    hit.questionOrder === state.questionOrder &&
+    hit.analyzedSource === state.analyzedSource
+  ) {
+    return hit.partition;
+  }
+  const all = computeQuestionGroups(state);
+  const visible: QuestionGroup[] = [];
+  const hidden: QuestionGroup[] = [];
+  for (const g of all) (g.hidden ? hidden : visible).push(g);
+  const partition: QuestionPartition = { all, visible, hidden };
+  partitionCache.set(state.byId, {
+    orderedIds: state.orderedIds,
+    questionOrder: state.questionOrder,
+    analyzedSource: state.analyzedSource,
+    partition,
+  });
+  return partition;
 }
 
 /**
  * Every grouped question, hidden or not, in display order. Grouping depends only on the generated
  * wording, never on reviewer edits, so editing or moving a group cannot split it into siblings.
+ * The returned array is shared between callers: copy it before changing it.
  */
 export function selectQuestionGroups(state: ReviewState): QuestionGroup[] {
+  return selectQuestionPartition(state).all;
+}
+
+function computeQuestionGroups(state: ReviewState): QuestionGroup[] {
   if (state.analyzedSource === null) return [];
-  const open = orderedOpenDecisions(state);
+  const inOrder = selectDecisionsInOrder(state);
+  const open = orderedOpenDecisions(state, inOrder);
   const dateTexts = competingDateTexts(open);
 
-  const groups = new Map<string, QuestionGroup & { rank: number }>();
-  const add = (decisions: Decision[], generated: string, conflict: boolean, rank: number) => {
-    const key = generated.trim().toLowerCase();
+  interface Building extends QuestionGroup {
+    rank: number;
+    memberIds: Set<string>;
+  }
+  const groups = new Map<string, Building>();
+  const add = (decisions: Decision[], generated: string, conflict: boolean, rank: number, knownKey?: string) => {
+    const key = knownKey ?? generated.trim().toLowerCase();
     if (key.length === 0) return;
     const existing = groups.get(key);
     if (existing) {
-      for (const d of decisions) if (!existing.decisionIds.includes(d.id)) existing.decisionIds.push(d.id);
+      for (const d of decisions) {
+        if (existing.memberIds.has(d.id)) continue;
+        existing.memberIds.add(d.id);
+        existing.decisionIds.push(d.id);
+      }
       existing.conflict = existing.conflict || conflict;
       existing.rank = Math.min(existing.rank, rank);
       return;
@@ -134,6 +199,7 @@ export function selectQuestionGroups(state: ReviewState): QuestionGroup[] {
     groups.set(key, {
       id: decisions[0]!.id,
       decisionIds: decisions.map((d) => d.id),
+      memberIds: new Set(decisions.map((d) => d.id)),
       category: decisions[0]!.category,
       text: generated,
       generatedText: generated,
@@ -146,25 +212,26 @@ export function selectQuestionGroups(state: ReviewState): QuestionGroup[] {
   open.forEach((d, idx) => {
     const f = d.finding;
     const dateKey = f.topic.field === 'date' && f.kind === 'unclear' ? `${f.topic.subject}|${f.topic.phase}` : null;
-    const generated = (dateKey && dateTexts.get(dateKey)) || getGeneratedQuestionText(d);
-    add([d], generated, false, idx);
+    const combined = dateKey ? dateTexts.get(dateKey) : undefined;
+    if (combined) add([d], combined.text, false, idx, combined.key);
+    else add([d], getGeneratedQuestionText(d), false, idx);
   });
 
-  const conflicts = findScopeConflicts(selectDecisionsInOrder(state));
+  const questionOrderIndex = new Map<string, number>();
+  state.questionOrder.forEach((id, i) => {
+    if (!questionOrderIndex.has(id)) questionOrderIndex.set(id, i);
+  });
+  const conflicts = findScopeConflicts(inOrder);
   conflicts.forEach((c, idx) => {
     const members = c.decisionIds.map((id) => state.byId[id]).filter((d): d is Decision => Boolean(d));
     if (members.length === 0) return;
-    const orderIdx = Math.min(
-      ...members.map((m) => {
-        const i = state.questionOrder.indexOf(m.id);
-        return i < 0 ? Number.MAX_SAFE_INTEGER : i;
-      }),
-    );
+    let orderIdx = Number.MAX_SAFE_INTEGER;
+    for (const m of members) orderIdx = Math.min(orderIdx, questionOrderIndex.get(m.id) ?? Number.MAX_SAFE_INTEGER);
     add(members, describeScopeConflict(c), true, orderIdx === Number.MAX_SAFE_INTEGER ? 1_000_000 + idx : orderIdx);
   });
 
   const list = [...groups.values()].sort((a, b) => a.rank - b.rank);
-  return list.map(({ rank: _rank, ...g }) => {
+  return list.map(({ rank: _rank, memberIds: _memberIds, ...g }) => {
     const members = g.decisionIds.map((id) => state.byId[id]).filter((d): d is Decision => Boolean(d));
     const override = members.find((m) => m.questionOverride !== undefined)?.questionOverride;
     return {
