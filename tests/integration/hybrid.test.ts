@@ -81,6 +81,7 @@ describe('Hybrid quote verifier, reconciliation & async race guards', () => {
     expect(state.activeRunId).toBe('run_2');
 
     // Now run_2 arrives and applies cleanly while preserving existing user edits!
+    // When wording drifted while AI ran, the edit is preserved and stale corroboration is skipped.
     const mapId = suggestions[0]!.targetDecisionId!;
     state = reviewReducer(state, { type: 'EDIT_VALUE', sessionId: 1, decisionId: mapId, value: 'interactive map' });
     state = reviewReducer(state, {
@@ -97,7 +98,32 @@ describe('Hybrid quote verifier, reconciliation & async race guards', () => {
 
     state = reviewReducer(state, { type: 'APPLY_SUGGESTION', sessionId: 1, suggestionId: suggestions[0]!.id });
     expect(state.byId[mapId]?.editedValue).toBe('interactive map');
-    expect(state.byId[mapId]?.provenance).toContain('groq');
+    expect(state.byId[mapId]?.provenance).toEqual(['local']);
     expect(state.byId[mapId]?.review).toBe('pending');
+    expect(state.announcement).toContain('skipped');
+
+    // Unedited target merges corroborating provenance cleanly and moves highlight (H02).
+    let fresh = reviewReducer(createInitialReviewState(1), {
+      type: 'ANALYZE_COMMIT',
+      sessionId: 1,
+      source,
+      result: res,
+      nextSeq: res.decisions.length,
+    });
+    fresh = reviewReducer(fresh, { type: 'SET_ANALYSIS_MODE', sessionId: 1, mode: 'assisted' });
+    fresh = reviewReducer(fresh, { type: 'AI_REQUESTED', sessionId: 1, runId: 'run_3' });
+    fresh = reviewReducer(fresh, {
+      type: 'AI_STAGED',
+      sessionId: 1,
+      runId: 'run_3',
+      revision: 1,
+      profileId: 'website',
+      profileVersion: '1.0.0',
+      banner: { status: 'ready', provider: 'groq', message: '1 suggestion ready' },
+      suggestions,
+    });
+    fresh = reviewReducer(fresh, { type: 'APPLY_SUGGESTION', sessionId: 1, suggestionId: suggestions[0]!.id });
+    expect(fresh.byId[mapId]?.provenance).toContain('groq');
+    expect(fresh.selectedDecisionId).toBe(mapId);
   });
 });

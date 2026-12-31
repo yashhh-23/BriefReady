@@ -175,4 +175,58 @@ describe('Hybrid AI router (Groq -> Gemini -> OpenRouter)', () => {
     expect(second.status).toBe('rate_limited');
     expect(calls).toBe(1);
   });
+
+  it('A01: catches stalled/aborted response-body read and falls back to Gemini', async () => {
+    const called: string[] = [];
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = String(input);
+      called.push(url);
+      if (url.includes('groq.com')) {
+        // Headers arrive immediately, body stream throws AbortError!
+        const stream = new ReadableStream({
+          start(controller) {
+            const err = new Error('Body stalled');
+            err.name = 'AbortError';
+            controller.error(err);
+          },
+        });
+        return new Response(stream, { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ finishReason: 'STOP', content: { parts: [{ text: VALID_EXTRACTION }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    const res = await routeHybridAnalysis(samplePayload, { config: makeConfig(), fetchFn });
+    expect(res.status).toBe('ok');
+    expect(res.provider).toBe('gemini');
+    expect(called.length).toBe(2);
+    expect(res.diagnostics).toContain('GROQ_TIMEOUT');
+  });
+
+  it('A03: rejects malformed top-level envelope missing gaps or with unexpected keys', async () => {
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('groq.com')) {
+        return new Response(
+          JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ candidates: [] }) } }] }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ finishReason: 'STOP', content: { parts: [{ text: VALID_EXTRACTION }] } }],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+    const res = await routeHybridAnalysis(samplePayload, { config: makeConfig(), fetchFn });
+    expect(res.status).toBe('ok');
+    expect(res.provider).toBe('gemini');
+    expect(res.diagnostics).toContain('GROQ_INVALID_ENVELOPE');
+  });
 });
