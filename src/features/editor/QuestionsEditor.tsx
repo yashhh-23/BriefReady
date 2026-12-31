@@ -118,6 +118,11 @@ export function QuestionsEditor() {
                 })
               }
             />
+            {q.overlap && (
+              <div className="micro-label" role="note" data-testid={`question-overlap-${idx}`}>
+                Two different questions were written for this topic. Both are kept. Edit the text to merge them.
+              </div>
+            )}
           </div>
         ))
       )}

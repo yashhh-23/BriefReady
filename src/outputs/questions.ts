@@ -15,6 +15,8 @@ export interface DerivedQuestion {
   /** Every decision that contributes to this grouped question. */
   decisionIds: string[];
   conflict: boolean;
+  /** Members carry different reviewer-written questions. The editor flags it for review. */
+  overlap: boolean;
   category: Decision['category'];
   text: string;
   hidden: boolean;
@@ -42,6 +44,7 @@ function toDerived(g: QuestionGroup, hidden: boolean): DerivedQuestion {
     decisionId: g.id,
     decisionIds: g.decisionIds,
     conflict: g.conflict,
+    overlap: g.overlap,
     category: g.category,
     text: g.text,
     hidden,
