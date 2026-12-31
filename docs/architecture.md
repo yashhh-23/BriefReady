@@ -47,3 +47,7 @@ Enforced via ESLint `no-restricted-imports` in `eslint.config.js`:
 - `src/profiles/registry.ts` lists the picker profiles and reads versions from the validated profile. Nothing else hard-codes a version.
 - `server/ai/profiles.ts` holds compact server-controlled profile descriptors. The router rejects an unknown ID or version (`UNSUPPORTED_PROFILE_VERSION`, status `invalid_request`) before charging allowance or calling a provider, and the prompt includes the descriptor. A unit test compares descriptors with the bundled profiles. When a profile version changes, update the profile JSON, `PROFILE_ALLOWLIST` and the descriptor together.
 - Gap questions come from the profile field (`questionTemplate`). Profile `deliverableAliases` extend deliverable recognition. Language grammar (numbers, currencies, abbreviations) stays in tested code.
+
+## Coverage of unfamiliar requirements
+
+`src/engine/rules/featureExtraction.ts` finds cue-led phrases per clause after the specialized rules and `analyze.ts` stores those no candidate covers in `AnalysisResult.phrases` (same 400-item budget). `src/engine/coverage.ts` merges decision evidence ranges and returns unresolved items; `selectCoverage` in `src/review/selectors.ts` memoizes it per decision map. `CoveragePanel` only dispatches `ADD_COVERAGE_ITEM` (manual decision path), `IGNORE_COVERAGE` and `RESTORE_COVERAGE`.

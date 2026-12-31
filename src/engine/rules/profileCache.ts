@@ -26,6 +26,8 @@ export interface CompiledProfileSets {
   conditionalSet: Set<string>;
   uncertainSet: Set<string>;
   vagueSet: Set<string>;
+  /** Normalized request verbs ("build", "need"); used to decide whether a weak cue like "with" follows a request. */
+  requestVerbSet: Set<string>;
   unitSet: Set<string>;
   relativeTimeTermsSorted: string[];
   flexibleTimeNorms: string[];
@@ -84,6 +86,7 @@ export function getCompiledProfileSets(profile: ReviewProfile): CompiledProfileS
     conditionalSet: new Set(d.conditionalTerms.map(normalizeToken)),
     uncertainSet: new Set(d.uncertainTerms.map(normalizeToken)),
     vagueSet: new Set(d.vagueAdjectives.map(normalizeToken)),
+    requestVerbSet: new Set(d.requestVerbs.map(normalizeToken)),
     unitSet: new Set(d.units.map(normalizeToken)),
     relativeTimeTermsSorted: [...d.relativeTimeTerms].sort((a, b) => b.length - a.length),
     flexibleTimeNorms: d.flexibleTimeTerms.map(normalizeToken),

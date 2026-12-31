@@ -3,6 +3,7 @@ import type {
   AnalysisResult,
   CandidateFinding,
   Diagnostic,
+  FeaturePhrase,
   ProfileId,
   ReviewProfile,
   SegmenterAdapter,
@@ -15,6 +16,8 @@ import { groupCandidates } from './group';
 import { extractOwnershipCandidates } from './rules/ownership';
 import { splitIntoClauses } from './rules/polarity';
 import { getClauseSpans } from './rules/clauseSpans';
+import { extractFeaturePhrases } from './rules/featureExtraction';
+import { IntervalSet } from './rules/intervals';
 import { EXISTING_ASSET_ASK, INCLUDE_PRONOUN_RE, extractScopeCandidates, type PageList } from './rules/scope';
 import { detectPastDates, extractTimeAndCostCandidates } from './rules/time';
 import { segmentSource } from './segment';
@@ -34,6 +37,7 @@ export interface AnalyzeOptions {
 
 interface CollectedAnalysis {
   candidates: CandidateFinding[];
+  phrases: FeaturePhrase[];
   unclassified: UnclassifiedSentence[];
   diagnostics: Diagnostic[];
   truncatedMatches: boolean;
@@ -177,6 +181,8 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
 
   const sentences = segmentSource(source, segmenter);
   const allCandidates: CandidateFinding[] = [];
+  // Phrases no specialized rule covered. They share the candidate budget so one cap bounds all automatic extraction.
+  const phrases: FeaturePhrase[] = [];
   const unclassified: UnclassifiedSentence[] = [];
 
   let pageList: PageList | undefined;
@@ -200,7 +206,7 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
     const tokens = tokenizeSentence(seg, i);
     // Extraction budget: one more than the cap is enough to know the cap was exceeded. Each rule below stops
     // building candidates once the remaining budget is spent, so a flood of matches does bounded work.
-    const budget = () => MAX_AUTO_CANDIDATES + 1 - allCandidates.length;
+    const budget = () => MAX_AUTO_CANDIDATES + 1 - allCandidates.length - phrases.length;
     const polarityResult = splitIntoClauses(seg, tokens, i, profile, revision, budget());
 
     if (polarityResult.hasPromptInjection) {
@@ -257,9 +263,23 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
       if (budget() > 0) allCandidates.push(...extractTimeAndCostCandidates(clause, profile, revision, false, budget()));
       if (budget() > 0) allCandidates.push(...extractOwnershipCandidates(clause, profile, revision, false, budget()));
 
+      // Possible requirements the rules above did not match. Evidence of this sentence's candidates is checked here,
+      // so a phrase a rule already covers is neither stored nor counted against the cap.
+      if (budget() > 0) {
+        const found = extractFeaturePhrases(source, clause, profile, budget());
+        if (found.length > 0) {
+          const covered = new IntervalSet();
+          for (let k = beforeCount; k < allCandidates.length; k++) {
+            for (const ref of allCandidates[k]!.refs) covered.add(ref.start, ref.end);
+          }
+          for (const p of found) if (!covered.overlaps(p.start, p.end)) phrases.push(p);
+        }
+      }
+
       // Detect the 401st hit accurately so exactly 400 hits does not falsely report truncation.
-      if (allCandidates.length > MAX_AUTO_CANDIDATES) {
-        allCandidates.length = MAX_AUTO_CANDIDATES;
+      if (allCandidates.length + phrases.length > MAX_AUTO_CANDIDATES) {
+        if (allCandidates.length > MAX_AUTO_CANDIDATES) allCandidates.length = MAX_AUTO_CANDIDATES;
+        phrases.length = Math.min(phrases.length, MAX_AUTO_CANDIDATES - allCandidates.length);
         truncatedMatches = true;
         break;
       }
@@ -307,6 +327,7 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
 
   return {
     candidates: allCandidates,
+    phrases,
     unclassified,
     diagnostics,
     truncatedMatches,
@@ -422,6 +443,7 @@ function finalizeAnalysis(
     segmenterKind: collected.segmenterKind,
     decisions: [...decisions, ...missingGaps],
     unclassified: collected.unclassified,
+    phrases: collected.phrases,
     diagnostics,
     truncatedMatches: collected.truncatedMatches,
     durationMs: Math.max(0, now() - startedAt),

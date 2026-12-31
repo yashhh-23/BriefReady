@@ -224,6 +224,42 @@ export interface CandidateFinding {
   provenance?: ProviderId[];
 }
 
+/** How a possible requirement should be read if the reviewer adds it: never stronger than the source wording. */
+export type PhraseStance = 'included' | 'excluded' | 'unclear';
+
+/**
+ * A phrase that looks like a requested item but that no specialized rule matched. It is a review prompt, not a
+ * finding: it carries no decision and is never part of bulk approval. The label is always the source slice.
+ * Offsets are half-open UTF-16 positions in the analysed revision.
+ */
+export interface FeaturePhrase {
+  start: number;
+  end: number;
+  /** Request cue that introduced the phrase ("add", "include", "with"), or "list" for a bullet line. */
+  cue: string;
+  stance: PhraseStance;
+  phase: 'launch' | 'phase_two' | 'later';
+  /** True when the cue is weak ("with") and only counted because a requested deliverable came first. */
+  weak: boolean;
+  reason: string;
+}
+
+/** An unresolved phrase as shown in the coverage panel. `id` is stable within one revision. */
+export interface CoverageItem {
+  id: string;
+  span: Span;
+  /** Source text of `span`, derived at selection time. */
+  label: string;
+  /** The clause around the phrase. */
+  context: string;
+  reason: string;
+  stance: PhraseStance;
+  phase: 'launch' | 'phase_two' | 'later';
+  /** Other places the same phrase appears in the same phase and meaning. */
+  occurrences: Span[];
+  ignored: boolean;
+}
+
 export interface AnalysisResult {
   revision: number;
   profileId: ProfileId;
@@ -234,6 +270,8 @@ export interface AnalysisResult {
   segmenterKind: 'intl' | 'fallback';
   decisions: Decision[];
   unclassified: UnclassifiedSentence[];
+  /** Possible requirements no specialized rule matched; see FeaturePhrase. Optional so older results stay valid. */
+  phrases?: FeaturePhrase[];
   diagnostics: Diagnostic[];
   truncatedMatches: boolean;
   /** Wall-clock time of the whole analysis: collection plus grouping, classification and gap detection. */

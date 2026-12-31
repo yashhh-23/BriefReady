@@ -4,6 +4,7 @@ import { extractQuantitiesAndCurrencies, findScopeConflicts, isGroundedInRefs } 
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
 import { findQuestionGroup, selectQuestionPartition } from './questionGroups';
+import { selectCoverage } from './selectors';
 
 const IDLE_AI_BANNER = { status: 'idle' as const, provider: null, message: null };
 
@@ -82,6 +83,8 @@ export function createInitialReviewState(sessionId = 1): ReviewState {
     selectedDecisionId: null,
     activeSpan: null,
     unclassified: [],
+    coveragePhrases: [],
+    ignoredCoverageIds: [],
     diagnostics: [],
     truncatedMatches: false,
     segmenterKind: null,
@@ -275,6 +278,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         selectedDecisionId: firstWithRef?.id ?? orderedIds[0] ?? null,
         activeSpan: initialSpan,
         unclassified: action.result.unclassified,
+        coveragePhrases: action.result.phrases ?? [],
+        ignoredCoverageIds: [],
         diagnostics: action.result.diagnostics,
         truncatedMatches: action.result.truncatedMatches,
         segmenterKind: action.result.segmenterKind,
@@ -627,6 +632,50 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         announcement: ambiguous
           ? `Added "${value}" as an open question: the selected words mention more than one phase.`
           : `Added "${value}" as a reviewer-added item. Confirm it separately to include it in outputs.`,
+      };
+    }
+
+    case 'ADD_COVERAGE_ITEM': {
+      if (state.analyzedSource === null || state.isStale) return state;
+      const item = selectCoverage(state).find((c) => c.id === action.itemId);
+      if (!item) return state;
+      // Never stronger than the wording: a question or uncertain phrase can only become an open question.
+      const status = action.status ?? item.stance;
+      const subject = item.label.toLowerCase().replace(/\s+/g, '_');
+      const add = (span: Span, duplicate: 'attach' | 'separate'): ReviewAction => ({
+        type: 'ADD_MANUAL_DECISION',
+        sessionId: state.sessionId,
+        span,
+        field: 'feature',
+        subject,
+        status,
+        value: item.label,
+        category: 'scope',
+        duplicate,
+        reason: item.reason,
+      });
+      let next = reviewReducer(state, add(item.span, action.duplicate ?? 'attach'));
+      // Repeated wording attaches to the row just added, so one requirement keeps every occurrence as evidence.
+      for (const span of item.occurrences) next = reviewReducer(next, add(span, 'attach'));
+      return next;
+    }
+
+    case 'IGNORE_COVERAGE': {
+      if (state.analyzedSource === null || state.ignoredCoverageIds.includes(action.itemId)) return state;
+      if (!selectCoverage(state).some((c) => c.id === action.itemId)) return state;
+      return {
+        ...state,
+        ignoredCoverageIds: [...state.ignoredCoverageIds, action.itemId],
+        announcement: 'Phrase set aside. It will not appear in any output. You can restore it from the coverage panel.',
+      };
+    }
+
+    case 'RESTORE_COVERAGE': {
+      if (!state.ignoredCoverageIds.includes(action.itemId)) return state;
+      return {
+        ...state,
+        ignoredCoverageIds: state.ignoredCoverageIds.filter((id) => id !== action.itemId),
+        announcement: 'Phrase restored to the coverage panel.',
       };
     }
 

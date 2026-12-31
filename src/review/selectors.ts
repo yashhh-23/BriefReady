@@ -6,7 +6,8 @@ import {
 } from '../domain/invariants';
 import type { ScopeConflict } from '../domain/invariants';
 import { PHASE_TWO_CUE_RE } from '../domain/phase';
-import type { Decision } from '../domain/types';
+import type { CoverageItem, Decision, Span } from '../domain/types';
+import { computeCoverage } from '../engine/coverage';
 import type { ReviewState } from './actions';
 
 export interface DecisionCounts {
@@ -170,4 +171,51 @@ export function getPhasedWording(decision: Decision, wording: string): string {
   if (phase === 'phase_two' && !PHASE_TWO_CUE_RE.test(wording)) return `${wording} (phase two)`;
   if (phase === 'later' && !/\blater\b/i.test(wording)) return `${wording} (later)`;
   return wording;
+}
+
+const coverageCache = new WeakMap<
+  ReviewState['byId'],
+  { phrases: ReviewState['coveragePhrases']; ignored: string[]; revision: number; items: CoverageItem[] }
+>();
+
+/**
+ * Possible requirements still unresolved, recomputed from the current decisions so adding, tagging, applying an AI
+ * suggestion or dismissing an item updates it. Ignored items stay in the list (flagged) so they can be restored.
+ * Memoized per decision map: decisions are replaced immutably by the reducer.
+ */
+export function selectCoverage(state: ReviewState): CoverageItem[] {
+  if (state.analyzedSource === null || state.coveragePhrases.length === 0) return [];
+  const hit = coverageCache.get(state.byId);
+  if (
+    hit &&
+    hit.phrases === state.coveragePhrases &&
+    hit.ignored === state.ignoredCoverageIds &&
+    hit.revision === state.revision
+  ) {
+    return hit.items;
+  }
+  const evidence: Span[] = [];
+  for (const id of state.orderedIds) {
+    const f = state.byId[id]?.finding;
+    if (f && f.kind !== 'missing') evidence.push(...f.refs);
+  }
+  const items = computeCoverage({
+    source: state.analyzedSource,
+    revision: state.revision,
+    phrases: state.coveragePhrases,
+    evidence,
+    ignoredIds: new Set(state.ignoredCoverageIds),
+  });
+  coverageCache.set(state.byId, {
+    phrases: state.coveragePhrases,
+    ignored: state.ignoredCoverageIds,
+    revision: state.revision,
+    items,
+  });
+  return items;
+}
+
+/** Count shown in the coverage panel: unresolved phrases the reviewer has not set aside. */
+export function countOpenCoverage(items: readonly CoverageItem[]): number {
+  return items.filter((c) => !c.ignored).length;
 }

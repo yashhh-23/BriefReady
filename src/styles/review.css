@@ -120,6 +120,35 @@
   gap: 6px;
 }
 
+.coverage-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.coverage-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.86rem;
+  background: var(--bg-paper);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+}
+
+.coverage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.coverage-ignored {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .unclassified-row {
   display: flex;
   align-items: center;
