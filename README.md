@@ -133,6 +133,7 @@ The daily allowance is charged once, right before the first real provider attemp
 | `npm run build` | Typecheck client and server, then build `dist/` |
 | `npm run preview` | Serve `dist/` on `http://127.0.0.1:4173` |
 | `npm run test:e2e` | Playwright tests against the production preview build |
+| `npm run perf` | Benchmark (median and p95, work counts); run it alone |
 
 First run of the browser tests:
 
@@ -145,15 +146,16 @@ CI runs: `npm ci`, lint, typecheck, typecheck:server, test, build, then Playwrig
 
 ---
 
-## Verification Summary (Round 2 QA fixes)
+## Verification Summary (Round 2 reliability release)
 
-- **Vitest (`npm test`):** 11 files, 121 tests. This includes the 30-fixture benchmark (anchor match 64/64, essential open-topic recall 33/33) and the Round 2 QA regression files `qa_round2_p0`, `qa_round2_p1`, `qa_round2_p2`.
-- **Playwright (`npm run test:e2e`):** 11 tests in 4 spec files (chromium), including the AI-assisted consent, fallback, and partial-coverage flows.
+- **Vitest (`npm test`):** 431 tests in 32 files, including the 30-fixture benchmark, the golden analysis snapshot, the restaurant acceptance scenario (Website and General) and the QA regression files.
+- **Playwright (`npm run test:e2e`):** 44 tests in 11 spec files (chromium), including consent and fallback flows, draft recovery, coverage, grouped questions, 320 and 390 px layout and dialog focus.
+- **Performance (`npm run perf`):** every benchmark case is far inside the targets (under 100 ms ordinary analysis, under 300 ms stress, review interactive within 500 ms). Numbers are in [docs/changes.md](docs/changes.md).
 - **Lint, `typecheck`, `typecheck:server`, `build`:** all pass.
 
 ---
 
-## Known Limitations & Round 3 Roadmap
+## Known Limitations & Deferred Work
 
 - Automatic rules target short English general-project and website requests; mixed-language or complex prose discloses limited coverage and remains fully taggable manually.
 - Drafts live only in the current tab unless you opt in to saving on this device (IndexedDB, 24 hours, one draft per browser profile). There is no server storage and no `localStorage` copy. A restored draft keeps the 24-hour window from its next save, and private notes are not recoverable.
@@ -162,10 +164,7 @@ CI runs: `npm ci`, lint, typecheck, typecheck:server, test, build, then Playwrig
 - Conflict questions (an item both included and excluded) are generated at export time, so they cannot be edited, hidden or reordered; resolve the conflicting rows instead.
 - Source edits trigger a full re-check (all approvals reset to `pending`).
 
-Planned **Round 3** upgrades built on the Round 2 baselines:
-1. **Automatic conflict detection** for incompatible page counts and launch dates within the same scope and milestone.
-2. **Prioritised, deduplicated client questions** merged by resolution key and ranked by delivery impact.
-3. **Evidence-aware revision tracking** preserving unaffected approvals/edits across client replies while reopening changed or ambiguous items.
+Deferred (reasons in [docs/changes.md](docs/changes.md)): longer AI timeouts and output-token experiments (no real provider data), a side-by-side resolver for competing values, restoring another tab's newer draft in place, multiple saved drafts, and non-English feature phrases.
 
 ---
 

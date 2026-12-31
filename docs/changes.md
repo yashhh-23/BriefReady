@@ -155,3 +155,55 @@ The golden fixture `tests/fixtures/golden-analysis.json` is unchanged.
 - **Tests**: `tests/unit/shared/quoteMatch.test.ts`, `tests/unit/app/analysisRunner.test.ts`, `tests/unit/app/assistedMetrics.test.ts`, `tests/unit/review/ai_staging.test.ts`, `tests/unit/server/outcomes.test.ts` (one test per row of the plan's outcome table), `tests/unit/server/metrics.test.ts`, `tests/integration/ai_regression_pairs.test.ts` and an e2e case for the counts and reasons.
 - **Deferred on purpose**: (1) the 5/4/3 s provider budgets with 13 s server and 15 s client deadlines, and (2) the output-token experiments at 800, 1,400 and 2,000 tokens. Both need measured latency and truncation data from real providers, and this sandbox has none, so any change would be a guess. Budgets stay at 4/4/3 s, 12 s server and 14 s client, and the 2,400-token ceiling stays; `server/ai/prompt.ts` is unchanged. Source text is not truncated to save latency. Revisit when production timing data exists (the new metrics are the input for that decision).
 
+
+## Round 2 reliability: final acceptance, performance and release notes (FEAT-007)
+
+### Fixes found by the restaurant acceptance scenario and the equivalent-amount review
+- **"three-page website"**: the tokenizer reads a written number joined to its unit by a hyphen as one word, so the page count was never detected and no page-name question was asked. `scope.ts` now reads `<number word>-<unit>` (for example "three-page") as a page count, which also raises "Which exact pages should be included at launch?". "one-page" stays with the single-page deliverable rule. Digit forms ("3-page") already worked.
+- **Equivalent amounts are not competing budgets**: "Rs. 50,000" and "50000 rupees" (same currency, period and value) used to produce "Which budget applies: ... or ...?" between two spellings of one amount. `amountIdentity` in `src/domain/quantities.ts` gives one identity per currency and value ("1.5 lakh" equals "1,50,000" equals "150000"). `groupCandidates` merges equivalent budget candidates into one finding that keeps every quote, so they no longer compete. The question grouping applies the same identity (for decisions added by other paths), and two spellings of one amount stay one question worded for the first. Different amounts, different currencies and different billing periods still compete as before.
+- Restaurant scenario tests: `tests/integration/restaurant_acceptance.test.ts` (Website and General profiles, every row of the plan's table, no duplicate questions) and `tests/e2e/restaurant.spec.ts` (both profiles, source highlights, coverage prompts, questions output). No earlier test was changed or weakened. Dark mode and the table reservation widget surface as possible requirements in the coverage panel; "menu" and "map" are confirmed features with evidence; no map provider is named anywhere.
+
+### Intentional golden fixture changes (all rounds, this release)
+`tests/fixtures/golden-analysis.json` changed in two feature commits and once here:
+1. FEAT-003 (combined questions): `overlap:false` added to every question group; merged groups for BR-08, X-rs and X-same-phase-budget (explained in that section above).
+2. FEAT-007 (this commit): case **X-rs** only. The two budget decisions "Rs. 50,000" and "50000 rupees" are now one `AMOUNT_NOT_TIED_TO_BUDGET` decision (id `d-1-2`) quoting "Rs. 50,000" and holding both evidence spans (`spanQuotes` lists both); later decision IDs shift down by one (`d-1-3` is the launch date gap, `d-1-4` acceptance). The question group changed from "Which budget applies: ... or ...?" to "Is \"Rs. 50,000\" the budget for this project, or a different amount?". No other case changed.
+
+### Performance (`npm run perf`, run alone; Node on the sandbox, 15 runs after one warm-up)
+Targets: under 100 ms ordinary local analysis, under 300 ms reference stress case, interactive review within 500 ms. These are targets, not guarantees. Timing and work counts are printed in two tables because timing is noisy and counts are exact. Allocation proxies are token-array slices, token references copied, and array scans (all 0 on the 10,000 character inputs; the small cases copy a handful of tokens).
+
+| case | before median / p95 ms (FEAT-001 baseline) | after median / p95 ms |
+|---|---|---|
+| money "₹1 to ₹2, " x2500 | 2.85 / 7.43 | 3.30 / 7.86 |
+| money x5000 | 5.53 / 6.92 | 4.95 / 7.74 |
+| money x10000 (reference stress) | 8.16 / 9.32 | 8.42 / 16.15 |
+| site+map x10000 | 5.86 / 8.69 | 6.31 / 9.12 |
+| "map " x10000 | 2.83 / 5.02 | 3.44 / 4.60 |
+| single letter x10000 | 1.16 / 1.29 | 1.09 / 1.17 |
+| grouping 51 / 101 / 201 / 401 decisions | 0.13/0.28, 0.17/1.94, 0.24/0.27, 0.59/0.83 | 0.15/0.24, 0.21/0.26, 0.36/0.40, 0.71/1.64 |
+| cafe example (142 chars) | not measured | 0.32 / 0.44 |
+| restaurant case, Website / General | not measured | 0.74 / 0.87, 0.61 / 1.11 |
+| repeated phrase 10,000 chars | not measured (ad hoc about 25-45 ms in FEAT-002) | 6.45 / 10.60 |
+| dense currency ranges 10,000 chars | not measured | 9.13 / 16.36 |
+| 400 competing dates (9,065 chars, 401 decisions) | not measured | 8.86 / 12.80 |
+| feature list 10,000 chars | not measured | 4.87 / 7.94 |
+| "with" cue phrases 10,000 chars | not measured | 3.12 / 4.19 |
+| interactive review (commit, questions, coverage, two outputs): restaurant | not measured | 0.18 / 0.28 |
+| interactive review: phrases 10,000 / features 10,000 / 400 dates | not measured | 0.18/0.36, 0.03/0.07, 1.42/2.16 |
+
+Every case is far inside the targets (worst analysis median 9.13 ms, worst p95 16.36 ms; worst interactive review p95 2.16 ms). The earlier rows moved within run-to-run noise, so the new feature extraction, coverage and question-grouping work added no measurable cost. A larger "before" run for the new cases is not possible because those paths did not exist at the baseline commit. Work counts for the new cases are recorded by `tests/integration/perf_work.test.ts` bounds and by the bench output.
+
+### Keyboard, dialog focus and mobile checks (`tests/e2e/accessibility.spec.ts`)
+Checked in Chromium: no horizontal overflow at 320 and 390 px in the request, review list, review item, review source, all output modes and the privacy dialog; the privacy and consent dialogs take focus on open, keep Tab and Shift+Tab inside, close on Escape and return focus to the control that opened them; analyze and view output work by keyboard alone. No defect was found, so no layout or focus code changed. The Privacy link is only shown in the request view by design.
+
+### Copy
+Em dashes were removed from the privacy dialog, review banners, question editor and inspector text. The README privacy and recovery text was checked against shipped behavior and the verification summary was brought up to date. Engine reason strings that contain em dashes are stored in the golden fixture and were left alone.
+
+### Features shipped in this release (Round 2 reliability)
+Unfamiliar requirement coverage and manual follow-up (FEAT-002); combined related questions (FEAT-003); whole-review undo and reversible re-analysis (FEAT-004); opt-in device draft recovery (FEAT-005); AI request lifecycle, shared quote matching, verified and rejected counts, metrics (FEAT-006); restaurant acceptance, equivalent amounts, hyphenated page counts, perf bench, accessibility checks and docs (FEAT-007).
+
+### Deferred and why
+- 5/4/3 s provider budgets with 13 s server and 15 s client deadlines, and 800/1,400/2,000 output-token experiments: they need real provider latency and truncation data and the sandbox has none. Current 4/4/3 s, 12 s, 14 s and 2,400 tokens stay.
+- Side-by-side resolver for competing values: the combined question and the pair-dispute flow cover the need; a visual resolver would be a new UI surface without evidence it is needed.
+- Loading another tab's newer draft in place, and multiple saved drafts (FEAT-005).
+- Non-English grammar for feature phrases (English only; mixed-language input still discloses limited coverage).
+- Currency conversion: amounts are compared for identity only, never converted.

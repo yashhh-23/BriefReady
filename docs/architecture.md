@@ -6,7 +6,7 @@
 2. **Local engine (`src/engine/`)** runs synchronously and deterministically in the browser:
    - `collectCandidates()` runs segmentation, positional tokenization, compiled profile sets, and four rule families (`polarity`, `scope`, `time`, `ownership`).
    - `finalizeAnalysis()` runs O(k + r) `Map`/`Set` duplicate deduplication, conflict downgrading, classification, and phase/objective-aware gap detection.
-   - Local results are immediately reviewable — even when remote assistance is unavailable or cancelled.
+   - Local results are immediately reviewable, even when remote assistance is unavailable or cancelled.
 3. **Optional hybrid endpoint (`api/analyze.ts` + `server/ai/`)**:
    - Same-origin `POST /api/analyze` only (`connect-src 'self'`). Zero SDKs or API keys in the client bundle.
    - Validates Content-Type, allowed origin, 96 KiB raw body limit, strict Zod schema, and 10,000 code-point ceiling.
@@ -64,3 +64,11 @@ Enforced via ESLint `no-restricted-imports` in `eslint.config.js`:
 - **Staged suggestions**: the run banner carries `verifiedCount`, `rejectedCount` and `rejectedReasons` (codes with counts). `StagedSuggestionsBar` shows "N verified, M rejected" with a plain-language reason per code (`src/review/aiReasons.ts`) and a View source button. Rejected claims are never staged, so they cannot be applied or bulk confirmed. An applied claim whose value the quote does not support is still held out of bulk confirmation (`unsupportedEdit`).
 - **Metrics**: browser (`src/app/assistedMetrics.ts`): duration, response status, provider, validation milliseconds, accepted and rejected counts and fallback use, in memory, newest 20, copied through an allowlist. Server (`server/ai/metrics.ts`): one JSON line per request with status, provider, duration, fallback, candidate and gap counts and diagnostic codes. Neither contains message text, quotes, notes, keys or request IDs.
 - **Budgets unchanged**: Groq 4 s, Gemini 4 s, OpenRouter 3 s, 12 s server deadline, 14 s client timeout, 2,400 output tokens, one attempt per provider. The source text is never truncated. See `docs/changes.md` for the deferred timeout and token experiments.
+
+## Equivalent amounts and written page counts
+
+`src/domain/quantities.ts` exposes `amountIdentity` (currency plus normalized value). `groupCandidates` uses it so equivalent budget spellings merge into one finding, and `questionGroups.ts` uses it so decisions with equivalent amounts stay one question. Amounts are compared for identity only, never converted. `scope.ts` reads a hyphenated written count such as "three-page" as a page count.
+
+## Performance harness
+
+`tests/perf/bench.ts` (run through `npm run perf`) times analysis cases, question grouping and an interactive review pipeline (commit, questions, coverage, two outputs), and counts token slices and array scans separately from time. `tests/integration/perf_work.test.ts` asserts work-count bounds in the normal test run.
