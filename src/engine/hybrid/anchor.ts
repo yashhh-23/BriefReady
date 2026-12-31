@@ -20,6 +20,7 @@ export interface RejectedCandidate {
     | 'QUOTE_NOT_FOUND'
     | 'AMBIGUOUS_DUPLICATE_QUOTE'
     | 'POLARITY_CONFLICT_NEGATED'
+    | 'NO_NEGATIVE_EVIDENCE'
     | 'UNSUPPORTED_QUOTE_VALUE'
     | 'SLICE_MISMATCH';
 }
@@ -119,6 +120,15 @@ export function anchorProviderCandidates(
     if (!valueGrounded || !subjectGrounded || !phaseGrounded) {
       rejected.push({ candidate, reasonCode: 'UNSUPPORTED_QUOTE_VALUE' });
       continue;
+    }
+
+    // An exclusion claim needs actual negative wording in its own sub-clause (P1-6). The same cue rules as the local
+    // engine decide, so "Build a website with a map." can never yield an excluded "map".
+    if (candidate.polarity === 'excluded' || candidate.field === 'exclusion') {
+      if (candidate.polarity !== 'excluded' || classifySpanPolarity(source, span) !== 'excluded') {
+        rejected.push({ candidate, reasonCode: 'NO_NEGATIVE_EVIDENCE' });
+        continue;
+      }
     }
 
     if (candidate.polarity === 'included') {

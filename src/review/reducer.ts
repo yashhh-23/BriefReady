@@ -1,5 +1,5 @@
 import { isValidSpan, normalizeToken, sliceSpan } from '../domain/evidence';
-import { extractQuantitiesAndCurrencies, isGroundedInRefs } from '../domain/invariants';
+import { extractQuantitiesAndCurrencies, findScopeConflicts, isGroundedInRefs } from '../domain/invariants';
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
 
@@ -370,6 +370,36 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
           unsupportedEdit = true;
         }
 
+        // P1-6: a new confirmed claim that contradicts an existing decision (same subject and phase, opposite scope,
+        // any field) is held as an open conflict instead of becoming a second confirmed row.
+        let polarityConflict = false;
+        if (findingToAdd.kind === 'confirmed') {
+          const probe: Decision = {
+            id: '__incoming__',
+            finding: findingToAdd,
+            review: 'pending',
+            sourceOrder: 0,
+            category: sug.category,
+            origin: 'auto',
+          };
+          const conflict = findScopeConflicts([...state.orderedIds.map((i) => byId[i]!).filter(Boolean), probe]).find(
+            (c) => c.decisionIds.includes('__incoming__'),
+          );
+          if (conflict) {
+            const label = conflict.subject;
+            findingToAdd = {
+              kind: 'unclear',
+              topic: findingToAdd.topic,
+              refs: findingToAdd.refs,
+              reason: `The AI suggestion for "${label}" contradicts an existing decision (included versus out of scope). Confirm which applies.`,
+              reasonCode: 'POLARITY_CONFLICT',
+              value: findingToAdd.value,
+              questionTemplate: `Your message both includes and excludes "${label}" for ${findingToAdd.topic.phase === 'phase_two' ? 'phase two' : 'launch'}. Should it be included?`,
+            };
+            polarityConflict = true;
+          }
+        }
+
         nextSeq += 1;
         const id = `d-${state.revision}-ai${nextSeq}`;
         const decision: Decision = {
@@ -382,6 +412,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
           provenance: [sug.provider],
           ...(sug.clauseSpan ? { clauseSpan: sug.clauseSpan } : {}),
           ...(unsupportedEdit ? { unsupportedEdit: true } : {}),
+          ...(polarityConflict ? { polarityConflict: true } : {}),
         };
         byId[id] = decision;
         orderedIds = [...orderedIds, id];
@@ -549,11 +580,13 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       const byId = { ...state.byId };
       let acceptedCount = 0;
       let skippedCount = 0;
+      // Subjects both included and excluded (in any field) are never bulk-confirmed (P1-6).
+      const conflicted = new Set(findScopeConflicts(state.orderedIds.map((i) => byId[i]!).filter(Boolean)).flatMap((c) => c.decisionIds));
 
       for (const id of state.orderedIds) {
         const d = byId[id];
         if (!d || d.review !== 'pending' || d.finding.kind !== 'confirmed') continue;
-        if (d.polarityConflict || d.disputed || d.unsupportedEdit) {
+        if (d.polarityConflict || d.disputed || d.unsupportedEdit || conflicted.has(id)) {
           skippedCount++;
           continue;
         }

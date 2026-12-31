@@ -325,6 +325,41 @@ export function extractTimeAndCostCandidates(
     }
   }
 
+  // 5a. Relative timing without an absolute anchor: "by Friday", "due in two weeks", "Delivery in 2 weeks".
+  // The wording is kept as evidence and a clarifying question is raised; no date is ever inferred from the reviewer's clock.
+  const relativeTimingRes: Array<{ re: RegExp; question: (v: string) => string }> = [
+    {
+      re: /\b(?:by|before|until|on|this\s+coming)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi,
+      question: (v) => `Which exact date do you mean by "${v}" (which ${v.split(/\s+/).pop()})?`,
+    },
+    {
+      re: new RegExp(String.raw`\b(?:in|within|after)\s+(?:about\s+|around\s+)?(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:business\s+|working\s+)?(?:days?|weeks?|months?)\b`, 'gi'),
+      question: (v) => `"${v}" needs a starting point. What does the interval count from, and which calendar date does it end on?`,
+    },
+  ];
+  for (const { re, question } of relativeTimingRes) {
+    re.lastIndex = 0;
+    while ((m = re.exec(clause.text)) !== null) {
+      const start = clause.start + m.index;
+      const end = start + m[0].length;
+      if (overlapsAny(start, end, usedRanges)) continue;
+      usedRanges.push({ start, end });
+
+      candidates.push({
+        topic: { field: 'date', subject: milestone, phase: clause.phase === 'phase_two' ? 'phase_two' : 'launch' },
+        kind: 'unclear',
+        value: m[0],
+        reason: `"${m[0]}" is relative timing with no fixed starting point. It is kept as stated and needs an exact calendar date.`,
+        reasonCode: 'RELATIVE_TIMING_PHRASE',
+        refs: [{ revision, start, end }],
+        clauseSpan,
+        category: 'timing',
+        questionTemplate: question(m[0]),
+        sourceOrder: start,
+      });
+    }
+  }
+
   // 5b. Unresolved festival dates
   for (const fest of FESTIVAL_TERMS) {
     const re = new RegExp(`\\b${escapeRegExp(fest)}\\b`, 'gi');
@@ -376,7 +411,40 @@ export function extractTimeAndCostCandidates(
       continue;
     }
 
-    const isBudget = !isItemPriceContext;
+    const kindOfAmount = classifyAmount(clause.text, phrase.start, phrase.end, isItemPriceContext, phrase.text);
+    if (kindOfAmount === 'unrelated') {
+      candidates.push({
+        topic: { field: 'budget', subject: 'amount', phase: 'launch' },
+        kind: 'unclear',
+        value: phrase.text,
+        reason: `"${phrase.text}" is not tied to what the client will spend on this project, so it is not treated as the budget.`,
+        reasonCode: 'AMOUNT_NOT_TIED_TO_BUDGET',
+        refs: [{ revision, start, end }],
+        clauseSpan,
+        category: 'scope',
+        questionTemplate: `Is "${phrase.text}" the budget for this project, or a different amount?`,
+        sourceOrder: start,
+      });
+      continue;
+    }
+    if (kindOfAmount === 'historic') {
+      candidates.push({
+        topic: { field: 'price', subject: 'reference_amount', phase: 'launch' },
+        kind: 'confirmed',
+        scope: 'included',
+        value: `Other amount (not the project budget): ${phrase.text}`,
+        reason: 'Past or unrelated amount kept separate from the project budget.',
+        reasonCode: 'HISTORIC_AMOUNT',
+        explanation: `"${phrase.text}" describes something other than project spend, so it never becomes the budget.`,
+        refs: [{ revision, start, end }],
+        clauseSpan,
+        category: 'scope',
+        sourceOrder: start,
+      });
+      continue;
+    }
+
+    const isBudget = kindOfAmount === 'budget';
     candidates.push({
       topic: {
         field: isBudget ? 'budget' : 'price',
@@ -425,6 +493,39 @@ export function extractTimeAndCostCandidates(
   }
 
   return candidates;
+}
+
+const BUDGET_WORD_RE = /\b(?:budget|afford|invest(?:ment)?|allocat\w+|(?:can|will|could|would|willing\s+to|ready\s+to|plan\s+to)\s+(?:pay|spend)|spend(?:ing)?\s+(?:up\s+to|about|around)?)\b/i;
+const PROJECT_NOUN = String.raw`(?:web\s*site|site|project|build|redesign|app|job|work|brochure|logo\s+design)`;
+const PROJECT_COST_RE = new RegExp(String.raw`\b${PROJECT_NOUN}\s+(?:will\s+|would\s+)?costs?\b|\b(?:pay|paying)\s+(?:you|us|up\s+to)\b`, 'i');
+const HISTORIC_RE = /\b(?:sold|sells?|selling|earned|revenue|profit|made|last\s+(?:year|month|quarter)|previous(?:ly)?|paid|spent|used\s+to|was|were|had|ticket|tickets)\b/i;
+const MONEY_RANGE_RE = /\d[\d,.]*\s*(?:lakhs?|lacs?|crores?|cr|thousand|million|mn|k|m)?\s*(?:[-\u2010-\u2015\u2212]|\bto\b|\band\b)\s*[^\d]{0,4}\d/i;
+const QUALIFIER_BEFORE_RE = /\b(?:up\s+to|under|around|about|max(?:imum)?|at\s+most)\s*$/i;
+
+/**
+ * Decide what a parsed amount is. Only an amount tied to project spend ("budget", "can pay", "for the website") becomes the project
+ * budget (P1-3); past sales, unrelated item costs, and bare amounts stay separate or are asked about.
+ */
+function classifyAmount(
+  clauseText: string,
+  phraseStart: number,
+  phraseEnd: number,
+  isItemPriceContext: boolean,
+  phraseText: string,
+): 'budget' | 'item_price' | 'historic' | 'unrelated' {
+  const before = clauseText.slice(0, phraseStart);
+  const hasBudgetWord = BUDGET_WORD_RE.test(clauseText);
+  if (hasBudgetWord && !/\b(?:last\s+(?:year|month)|previously)\b/i.test(clauseText)) return 'budget';
+  const after = clauseText.slice(phraseEnd);
+  if (new RegExp(String.raw`^\s*(?:total\s+)?for\s+(?:the\s+|this\s+|a\s+|our\s+|my\s+)?${PROJECT_NOUN}\b`, 'i').test(after)) return 'budget';
+  if (PROJECT_COST_RE.test(clauseText) && !/\b(?:sold|earned|revenue|last\s+(?:year|month)|previously)\b/i.test(clauseText)) return 'budget';
+  if (/\bfor\s*$/i.test(before) && new RegExp(String.raw`\b${PROJECT_NOUN}\b|\b(?:build|make|create|design|develop|redesign)\b`, 'i').test(before)) return 'budget';
+  if (HISTORIC_RE.test(clauseText)) return 'historic';
+  if (isItemPriceContext || /\bcosts?\b|\bpriced?\b|\bcharges?\b/i.test(clauseText)) return 'item_price';
+  // A stated range of money with no sales or item context reads as a spending range ("Between INR 40,000 and INR 60,000").
+  if (MONEY_RANGE_RE.test(phraseText)) return 'budget';
+  if (QUALIFIER_BEFORE_RE.test(before)) return 'budget';
+  return 'unrelated';
 }
 
 function detectMilestone(

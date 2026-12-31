@@ -44,6 +44,19 @@ const POSITIVE_TAIL_STARTERS = new Set([
 const CONTRAST_WORDS = new Set(['but', 'however', 'yet', 'although', 'though', 'instead', ';']);
 const INTERROGATIVE_STARTERS = new Set(['is', 'are', 'do', 'does', 'should', 'can', 'could', 'would', 'will']);
 
+/** "optional", "nice to have": the client has not committed to the item (P1-1). */
+const OPTIONAL_RE = /\b(?:optional|nice[- ]to[- ]have|not\s+(?:a\s+)?(?:must|mandatory|essential|necessary))\b/i;
+/** "not optional" / "isn't optional" makes the item a firm requirement, so it is never read as optional or excluded. */
+const NOT_OPTIONAL_RE = /\b(?:not|isn['\u2019]t|aren['\u2019]t)\s+optional\b/i;
+/** Cost or price questions and estimate requests are inquiries for the agency, not scope (P1-1). */
+const COST_INQUIRY_RE = /\b(?:how\s+much|what(?:['\u2019]s|\s+is|\s+would|\s+will)?\s+(?:it|that|this|a\s+\w+)?\s*(?:cost|price)|(?:price|cost|quote|estimate)\s+(?:for|of)|ballpark|rough\s+(?:cost|estimate))\b/i;
+
+const OPTIONAL_WORDS = new Set(['must', 'mandatory', 'essential', 'necessary']);
+
+function isOptionalWording(text: string): boolean {
+  return OPTIONAL_RE.test(text) && !NOT_OPTIONAL_RE.test(text);
+}
+
 /** Index of a postfix exclusion predicate ("out of scope", "excluded", "left out"), or -1. */
 function findPostfixCueIndex(group: Token[]): number {
   for (let i = 0; i < group.length; i++) {
@@ -84,6 +97,10 @@ export function findNegationTokenIndex(
   hasFlexible: boolean,
 ): number {
   if (idiomNotOnly || hasFlexible) return -1;
+  // "Login is not optional": a firm requirement, never an exclusion.
+  if (group.some((t, i) => t.norm === 'optional' && NEGATORS.has(group[i - 1]?.norm ?? ''))) return -1;
+  // "Login is not mandatory": optional wording, held as an open question rather than an exclusion.
+  if (group.some((t, i) => NEGATORS.has(t.norm) && OPTIONAL_WORDS.has(group[i + 1]?.norm ?? '') || (group[i + 1]?.norm === 'a' && OPTIONAL_WORDS.has(group[i + 2]?.norm ?? '')))) return -1;
   // "Login is not out of scope": double negation keeps the item included.
   if (isDoubleNegated(group)) return -1;
 
@@ -188,6 +205,7 @@ export function classifySpanPolarity(source: string, span: Span): 'included' | '
   }
   if (!owner) return 'included';
   const first = owner[0]!;
+  if (isOptionalWording(owner.map((t) => t.raw).join(' '))) return 'inquiry';
   if (
     owner.some((t) => t.raw === '?') ||
     (INTERROGATIVE_STARTERS.has(first.norm) && enclosing.text.trim().endsWith('?'))
@@ -299,7 +317,9 @@ export function splitIntoClauses(
 
     const conditional = group.some((t) => sets.conditionalSet.has(t.norm));
     // A question ("Is a map necessary?") is never a commitment, so it is held as unresolved.
-    const uncertain = inquiry || group.some((t) => sets.uncertainSet.has(t.norm));
+    const optional = isOptionalWording(clauseText);
+    const costInquiry = COST_INQUIRY_RE.test(clauseText);
+    const uncertain = inquiry || optional || costInquiry || group.some((t) => sets.uncertainSet.has(t.norm));
 
     let phase: 'launch' | 'phase_two' | 'later' = 'launch';
     if (sets.phaseTwoNorms.some((t) => clauseNorm.includes(t))) phase = 'phase_two';
@@ -315,7 +335,7 @@ export function splitIntoClauses(
       conditional,
       uncertain,
       idiomNotOnly,
-      ...(inquiry ? { inquiry: true } : {}),
+      ...(inquiry || costInquiry ? { inquiry: true } : {}),
       phase,
       ...(speakerPrefix ? { speakerPrefix } : {}),
     };
@@ -397,9 +417,11 @@ export function splitIntoClauses(
 
     if (!hasExclusion && (conditional || uncertain) && !speakerPrefix && !hasPromptInjection) {
       let subject = 'optional_item';
+      let hasKnownFeature = false;
       for (const fk of sets.knownFeatureKeysSorted) {
         if (clauseNorm.includes(normalizeToken(fk))) {
           subject = dict.knownFeatures[fk] ?? fk;
+          hasKnownFeature = true;
           break;
         }
       }
@@ -416,10 +438,25 @@ export function splitIntoClauses(
         displaySubject = 'future phase item';
       }
 
-      const reasonCode = inquiry ? 'INQUIRY_NOT_COMMITMENT' : conditional ? 'CONDITIONAL_SCOPE' : 'UNCERTAIN_PHASE';
-      const reason = inquiry
-        ? 'Phrased as a question, so it is not a commitment. Confirm whether it is wanted.'
-        : conditional
+      const isCostInquiry = costInquiry && !hasKnownFeature;
+      if (isCostInquiry) {
+        subject = 'cost_estimate';
+        displaySubject = 'cost estimate';
+      }
+      const reasonCode = isCostInquiry
+        ? 'COST_INQUIRY_NOT_SCOPE'
+        : inquiry
+          ? 'INQUIRY_NOT_COMMITMENT'
+          : optional
+            ? 'OPTIONAL_NOT_COMMITTED'
+            : conditional ? 'CONDITIONAL_SCOPE' : 'UNCERTAIN_PHASE';
+      const reason = isCostInquiry
+        ? 'A price or estimate question is a request for information, not a deliverable or a budget.'
+        : inquiry
+          ? 'Phrased as a question, so it is not a commitment. Confirm whether it is wanted.'
+          : optional
+            ? 'Marked optional, so it is not a committed deliverable. Confirm whether it is wanted.'
+            : conditional
           ? 'Conditional wording (e.g. "if", "unless") means this is not a confirmed launch task.'
           : 'Uncertain or deferred wording (e.g. "maybe", "later") requires confirmation before committing.';
 
@@ -436,7 +473,11 @@ export function splitIntoClauses(
         refs: [{ revision, start: cStart, end: cEnd }],
         clauseSpan: { revision, start: cStart, end: cEnd },
         category: 'scope',
-        questionTemplate: inquiry
+        questionTemplate: isCostInquiry
+          ? `You asked: "${clauseText}". What budget range should the estimate work within?`
+          : optional
+            ? `Is "${displaySubject}" wanted, or should it be left out? It was described as optional.`
+            : inquiry
           ? subject === 'optional_item'
             ? `Do you want this included? You asked: "${clauseText}"`
             : `Do you want "${displaySubject}" included in this project?`

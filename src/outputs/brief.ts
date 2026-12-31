@@ -2,11 +2,14 @@ import type { Decision } from '../domain/types';
 import type { ReviewState } from '../review/actions';
 import {
   formatTopicLabel,
+  describeScopeConflict,
   getDisplayWording,
+  getPhasedWording,
   selectChecklistDecisions,
   selectExclusionDecisions,
   selectFactDecisions,
   selectOpenDecisions,
+  selectScopeConflicts,
 } from '../review/selectors';
 
 export interface DerivedBrief {
@@ -14,6 +17,8 @@ export interface DerivedBrief {
   exclusions: string[];
   facts: string[];
   openLabels: string[];
+  /** Client-facing questions for subjects that are both included and excluded. */
+  conflictQuestions: string[];
   isEmpty: boolean;
 }
 
@@ -23,11 +28,11 @@ export function deriveBrief(state: ReviewState): DerivedBrief {
   const factDecisions = selectFactDecisions(state);
   const openDecisions = selectOpenDecisions(state);
 
-  const scopeItems = scopeDecisions.map((d) => getDisplayWording(d));
+  const scopeItems = scopeDecisions.map((d) => getPhasedWording(d, getDisplayWording(d)));
   const exclusions = exclusionDecisions.map((d) =>
-    getDisplayWording(d).replace(/^Excluded:\s*/i, ''),
+    getPhasedWording(d, getDisplayWording(d).replace(/^Excluded:\s*/i, '')),
   );
-  const facts = factDecisions.map((d) => getDisplayWording(d));
+  const facts = factDecisions.map((d) => getPhasedWording(d, getDisplayWording(d)));
 
   const seenOpen = new Set<string>();
   const openLabels: string[] = [];
@@ -40,11 +45,23 @@ export function deriveBrief(state: ReviewState): DerivedBrief {
     }
   }
 
+  // Cross-field conflicts (e.g. "map" both included and out of scope) stay open until resolved.
+  const conflictQuestions: string[] = [];
+  for (const conflict of selectScopeConflicts(state)) {
+    const label = `${conflict.subject} (included and out of scope)`;
+    if (!seenOpen.has(label.toLowerCase())) {
+      seenOpen.add(label.toLowerCase());
+      openLabels.push(label);
+    }
+    conflictQuestions.push(describeScopeConflict(conflict));
+  }
+
   return {
     scopeItems,
     exclusions,
     facts,
     openLabels,
+    conflictQuestions,
     isEmpty:
       scopeItems.length === 0 &&
       exclusions.length === 0 &&

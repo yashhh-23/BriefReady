@@ -83,6 +83,18 @@ export function StagedSuggestionsBar() {
             </button>
           </div>
 
+          {(aiBanner.partialCoverage || (aiBanner.rejectedCount ?? 0) > 0) && (
+            <div className="banner banner-warning" role="status" data-testid="ai-coverage-warning" style={{ marginBottom: 8 }}>
+              <span>
+                <strong>Check coverage before applying.</strong>{' '}
+                {aiBanner.partialCoverage && 'Partial coverage: the AI response was incomplete and some rows were skipped. '}
+                {(aiBanner.rejectedCount ?? 0) > 0 &&
+                  `${aiBanner.rejectedCount} unverifiable ${aiBanner.rejectedCount === 1 ? 'item was' : 'items were'} dropped because the quote did not support them. `}
+                Items below may not cover the whole request.
+              </span>
+            </div>
+          )}
+
           {stagedSuggestions.map((sug) => {
             const summary = describeSuggestionDiff(sug, state.byId);
             return (

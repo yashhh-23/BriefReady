@@ -143,8 +143,9 @@ export function useAnalysisRun(
       if (rejected.length > 0 && !allRejected) {
         parts.push(`${rejected.length} unverifiable item(s) dropped.`);
       }
-      if (response.partialCoverage) {
-        parts.push('Partial coverage — some rows were skipped.');
+      const partialCoverage = response.partialCoverage || response.status === 'partial';
+      if (partialCoverage) {
+        parts.push('Partial coverage: the AI response was incomplete and some rows were skipped.');
       }
 
       dispatch({
@@ -159,7 +160,7 @@ export function useAnalysisRun(
           provider: response.provider,
           message: parts.join(' '),
           rejectedCount: rejected.length,
-          partialCoverage: response.partialCoverage,
+          partialCoverage,
         },
         suggestions,
       });

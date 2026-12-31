@@ -42,6 +42,45 @@ function isValueCompatible(incomingNorm: string, existingNorm: string): boolean 
   return words(a).every((w) => existingWords.has(w));
 }
 
+const SCOPE_FIELDS = new Set(['feature', 'deliverable', 'exclusion']);
+const BUDGET_FIELDS = new Set(['budget', 'price']);
+
+function canonicalSubject(subject: string): string {
+  return normalizeToken(subject).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Existing decisions that describe the same thing as an incoming claim (P1-5): same topic, or for scope and budget claims
+ * the same phase with overlapping source evidence, regardless of which field or subject label the provider chose
+ * ("one-page" vs "one-page site", feature "online ordering" vs exclusion "online ordering").
+ */
+function relatedDecisions(
+  existing: readonly Decision[],
+  candidate: { field: string; subject: string; phase: string },
+  span: { revision: number; start: number; end: number },
+  byTopic: Map<string, Decision[]>,
+): Decision[] {
+  const out = new Map<string, Decision>();
+  for (const d of byTopic.get(topicKey(candidate)) ?? []) out.set(d.id, d);
+  const sameFamily = SCOPE_FIELDS.has(candidate.field)
+    ? SCOPE_FIELDS
+    : BUDGET_FIELDS.has(candidate.field)
+      ? BUDGET_FIELDS
+      : null;
+  if (sameFamily) {
+    const subj = canonicalSubject(candidate.subject);
+    for (const d of existing) {
+      if (d.finding.kind === 'missing' || !sameFamily.has(d.finding.topic.field)) continue;
+      if (d.finding.topic.phase !== candidate.phase) continue;
+      const overlaps = d.finding.refs.some(
+        (r) => r.revision === span.revision && r.start < span.end && r.end > span.start,
+      );
+      if (overlaps || canonicalSubject(d.finding.topic.subject) === subj) out.set(d.id, d);
+    }
+  }
+  return [...out.values()];
+}
+
 /**
  * Reconcile verified, anchored AI candidates and gaps against existing local decisions.
  * - H03 fix: deduplicates identical incoming rows before staging.
@@ -82,7 +121,7 @@ export function reconcileHybridSuggestions(args: {
     if (seenIncoming.has(incomingKey)) continue;
     seenIncoming.add(incomingKey);
 
-    const matches = byTopic.get(tKey) ?? [];
+    const matches = relatedDecisions(existingDecisions, candidate, span, byTopic);
     const category = categoryForField(candidate.field);
 
     // Require compatible polarity, value, AND overlapping/identical span for corroboration.

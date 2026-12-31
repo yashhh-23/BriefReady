@@ -235,3 +235,42 @@ export function isEligibleForFacts(
     field === 'note_fact'
   );
 }
+
+const CONFLICT_FIELDS = new Set(['feature', 'deliverable', 'exclusion', 'page_scope', 'manual_task']);
+const NON_SUBJECTS = new Set(['manual', 'project', 'scope item', 'optional item']);
+
+export interface ScopeConflict {
+  subject: string;
+  phase: string;
+  decisionIds: string[];
+}
+
+function conflictSubject(decision: Decision): string {
+  return normalizeToken(decision.finding.topic.subject).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Cross-field conflict check (P1-6): the same subject in the same phase must never be both included and excluded,
+ * whichever field each decision uses ("feature: map" and "exclusion: map"). Dismissed decisions do not count.
+ * Used after every applied suggestion and again when outputs are derived, so no path can export both.
+ */
+export function findScopeConflicts(decisions: readonly Decision[]): ScopeConflict[] {
+  const groups = new Map<string, { subject: string; phase: string; included: string[]; excluded: string[] }>();
+  for (const d of decisions) {
+    if (d.review === 'dismissed' || d.finding.kind !== 'confirmed') continue;
+    if (!CONFLICT_FIELDS.has(d.finding.topic.field)) continue;
+    const subject = conflictSubject(d);
+    if (NON_SUBJECTS.has(subject)) continue;
+    const key = `${subject}|${d.finding.topic.phase}`;
+    const g = groups.get(key) ?? { subject, phase: d.finding.topic.phase, included: [], excluded: [] };
+    (d.finding.scope === 'excluded' ? g.excluded : g.included).push(d.id);
+    groups.set(key, g);
+  }
+  const out: ScopeConflict[] = [];
+  for (const g of groups.values()) {
+    if (g.included.length > 0 && g.excluded.length > 0) {
+      out.push({ subject: g.subject, phase: g.phase, decisionIds: [...g.included, ...g.excluded] });
+    }
+  }
+  return out;
+}
