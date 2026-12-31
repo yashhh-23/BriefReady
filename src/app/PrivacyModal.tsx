@@ -89,7 +89,7 @@ export function PrivacyModal() {
           </p>
           <p>
             The server tries <strong>Groq → Gemini → OpenRouter</strong> in order. Third-party providers handle data
-            under their own retention policies — remove passwords, personal IDs, or confidential details before sending.
+            under their own retention policies. Remove passwords, personal IDs, or confidential details before sending.
           </p>
           <p>
             <strong>Clipboard:</strong> Text is written to your system clipboard only when you click Copy.

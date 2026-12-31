@@ -5656,6 +5656,11 @@
        "revision": 1,
        "start": 17,
        "end": 27
+      },
+      {
+       "revision": 1,
+       "start": 31,
+       "end": 43
       }
      ],
      "reason": "\"Rs. 50,000\" is not tied to what the client will spend on this project, so it is not treated as the budget.",
@@ -5676,48 +5681,12 @@
      "end": 43
     },
     "spanQuotes": [
-     "Rs. 50,000"
-    ]
-   },
-   {
-    "id": "d-1-3",
-    "finding": {
-     "kind": "unclear",
-     "topic": {
-      "field": "budget",
-      "subject": "amount",
-      "phase": "launch"
-     },
-     "refs": [
-      {
-       "revision": 1,
-       "start": 31,
-       "end": 43
-      }
-     ],
-     "reason": "\"50000 rupees\" is not tied to what the client will spend on this project, so it is not treated as the budget.",
-     "reasonCode": "AMOUNT_NOT_TIED_TO_BUDGET",
-     "value": "50000 rupees",
-     "questionTemplate": "Is \"50000 rupees\" the budget for this project, or a different amount?"
-    },
-    "review": "pending",
-    "sourceOrder": 31,
-    "category": "scope",
-    "origin": "auto",
-    "provenance": [
-     "local"
-    ],
-    "clauseSpan": {
-     "revision": 1,
-     "start": 17,
-     "end": 43
-    },
-    "spanQuotes": [
+     "Rs. 50,000",
      "50000 rupees"
     ]
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-3",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -5736,7 +5705,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-4",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -5761,20 +5730,19 @@
    {
     "id": "d-1-2",
     "decisionIds": [
-     "d-1-2",
-     "d-1-3"
+     "d-1-2"
     ],
     "category": "scope",
-    "text": "Which budget applies: \"Rs. 50,000\" or \"50000 rupees\"? Please give the exact amount if it is a different one.",
-    "generatedText": "Which budget applies: \"Rs. 50,000\" or \"50000 rupees\"? Please give the exact amount if it is a different one.",
+    "text": "Is \"Rs. 50,000\" the budget for this project, or a different amount?",
+    "generatedText": "Is \"Rs. 50,000\" the budget for this project, or a different amount?",
     "hidden": false,
     "conflict": false,
     "overlap": false
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-3",
     "decisionIds": [
-     "d-1-4"
+     "d-1-3"
     ],
     "category": "timing",
     "text": "Which date should the site go live?",
@@ -5784,9 +5752,9 @@
     "overlap": false
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-4",
     "decisionIds": [
-     "d-1-5"
+     "d-1-4"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",

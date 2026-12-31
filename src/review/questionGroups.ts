@@ -1,6 +1,6 @@
 import { canonicalSubject } from '../domain/evidence';
 import { findScopeConflicts } from '../domain/invariants';
-import { findCurrencies } from '../domain/quantities';
+import { amountIdentity, findCurrencies } from '../domain/quantities';
 import type { Decision } from '../domain/types';
 import type { ReviewState } from './actions';
 import { describeScopeConflict, selectDecisionsInOrder } from './selectors';
@@ -120,12 +120,13 @@ function valueKey(v: string): string {
   return v.toLowerCase().replace(/[\s,]/g, '');
 }
 
-function distinctValues(group: Decision[]): string[] {
+function distinctValues(group: Decision[], equivalentAmounts = false): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const d of group) {
     const v = valueOf(d);
-    const k = valueKey(v);
+    // Budgets of the same currency and period that state the same amount ("Rs. 50,000", "50000 rupees") are one value.
+    const k = (equivalentAmounts ? amountIdentity(v) : null) ?? valueKey(v);
     if (!v || seen.has(k)) continue;
     seen.add(k);
     out.push(v);
@@ -186,8 +187,16 @@ function sharedQuestions(decisions: Decision[]): Map<string, SharedQuestion> {
     else byKey.set(key, [d]);
   }
   for (const [key, group] of byKey) {
-    const values = distinctValues(group);
-    if (values.length < 2) continue;
+    const isBudget = group[0]!.finding.topic.field === 'budget';
+    const values = distinctValues(group, isBudget);
+    if (values.length < 2) {
+      // Two spellings of one amount stay one question, worded for the first.
+      if (isBudget && group.length > 1) {
+        const same: SharedQuestion = { key, conflict: false, text: getGeneratedQuestionText(group[0]!) };
+        for (const d of group) out.set(d.id, same);
+      }
+      continue;
+    }
     const first = group[0]!.finding;
     const phase = first.topic.phase;
     const list = quotedList(values, 'or');

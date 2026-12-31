@@ -154,7 +154,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient,
         dispatch({
           type: 'ANNOUNCE',
           sessionId: activeSession,
-          message: 'Message and project type are unchanged — kept your existing review decisions.',
+          message: 'Message and project type are unchanged. Kept your existing review decisions.',
         });
         return null;
       }
@@ -186,7 +186,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient,
           type: 'SET_ERROR',
           sessionId: activeSession,
           message:
-            'Analysis failed unexpectedly (code: ANALYSIS_ERROR). Your input is preserved — try again or continue manually.',
+            'Analysis failed unexpectedly (code: ANALYSIS_ERROR). Your input is preserved. Try again or continue manually.',
           code: 'ANALYSIS_ERROR',
         });
         return null;

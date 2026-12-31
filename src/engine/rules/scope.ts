@@ -12,6 +12,8 @@ function parseNum(tok: Token): number | null {
   return parseNumberText(/^\d+$/.test(tok.raw) ? tok.raw : tok.norm);
 }
 
+/** A written number joined to its unit by a hyphen, such as "three-page". */
+const HYPHEN_COUNT_RE = new RegExp(`^(${NUMBER_WORD_ALT})-([a-z]+)$`);
 const NUM_ALT = `\\d+|${NUMBER_WORD_ALT}`;
 /** Global and shared: reset lastIndex before each scan. */
 const DASH_RANGE_RE = new RegExp(`(?<![\\d/-])(${NUM_ALT})\\s*[-\u2010-\u2015\u2212]\\s*(${NUM_ALT})\\s+([A-Za-z]+)`, 'gi');
@@ -281,17 +283,24 @@ export function extractScopeCandidates(
     }
 
     // Single count + unit: "three pages", "five pages", "one SVG logo"
-    const tNext = tokens[i + 1];
-    if (n1 !== null && tNext && unitSet.has(tNext.norm)) {
+    // The tokenizer reads a written-number compound such as "three-page" as one word token. "one-page" stays with the
+    // single-page deliverable rule.
+    const hyphenated = HYPHEN_COUNT_RE.exec(t0.norm);
+    const hyphenCount = hyphenated ? parseNumberText(hyphenated[1]!) : null;
+    const tNext: Token | undefined =
+      hyphenCount !== null && hyphenCount > 1 && hyphenated && unitSet.has(hyphenated[2]!) ? t0 : tokens[i + 1];
+    const count = hyphenCount !== null && tNext === t0 ? hyphenCount : n1;
+    const unitNorm = tNext === t0 && hyphenated ? hyphenated[2]! : tNext?.norm;
+    if (count !== null && tNext && unitNorm !== undefined && unitSet.has(unitNorm)) {
       const countText = sliceRange(clause, t0.start, tNext.end);
       matchedQuantitySpan = { start: t0.start, end: tNext.end };
-      const isPages = tNext.norm.startsWith('page');
+      const isPages = unitNorm.startsWith('page');
       if (isPages) {
         isSiteRequest = true;
-        if (n1 === 1) isSinglePage = true;
-        if (clause.phase !== 'phase_two' && n1 !== null && n1 > 1) {
+        if (count === 1) isSinglePage = true;
+        if (clause.phase !== 'phase_two' && count > 1) {
           const names = extractPageNames(clause.text.slice(tNext.end - clause.start));
-          if (names) pageList = { stated: n1, names };
+          if (names) pageList = { stated: count, names };
         }
         const refStart = clause.phase === 'phase_two' ? clause.start : t0.start;
         const refEnd = clause.phase === 'phase_two' ? clause.end : tNext.end;
