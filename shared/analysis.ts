@@ -1,39 +1,34 @@
 import { z } from 'zod';
+import {
+  ALLOWED_FIELDS,
+  ALLOWED_PHASES,
+  ALLOWED_POLARITIES,
+  MAX_CODE_POINTS,
+  MAX_GAPS,
+  MAX_PROVIDER_SUGGESTIONS,
+  PROVIDER_NAMES,
+  SUPPORTED_PROFILE_IDS,
+} from './contracts.js';
+
+export { MAX_CODE_POINTS, MAX_GAPS, MAX_PROVIDER_SUGGESTIONS };
 
 export const HYBRID_SCHEMA_VERSION = '1.0';
 export const MAX_REQUEST_BYTES = 96 * 1024; // 96 KiB leaves headroom for JSON escaping
-export const MAX_CODE_POINTS = 10_000;
-export const MAX_PROVIDER_SUGGESTIONS = 32;
 const MAX_QUOTE_UTF16 = 240;
 const MAX_VALUE_UTF16 = 160;
 const MAX_QUESTION_UTF16 = 200;
 
-const ProviderNameSchema = z.enum(['groq', 'gemini', 'openrouter']);
+const ProviderNameSchema = z.enum(PROVIDER_NAMES);
 export type ProviderName = z.infer<typeof ProviderNameSchema>;
 
-const AllowedFieldSchema = z.enum([
-  'deliverable',
-  'feature',
-  'page_scope',
-  'page_count',
-  'ownership',
-  'date',
-  'budget',
-  'price',
-  'acceptance',
-  'design_direction',
-  'timing_flexible',
-  'optional_scope',
-  'exclusion',
-]);
-
-const AllowedPhaseSchema = z.enum(['launch', 'phase_two', 'later', 'delivery']);
-const AllowedPolaritySchema = z.enum(['included', 'excluded', 'unclear']);
+const AllowedFieldSchema = z.enum(ALLOWED_FIELDS);
+const AllowedPhaseSchema = z.enum(ALLOWED_PHASES);
+const AllowedPolaritySchema = z.enum(ALLOWED_POLARITIES);
 
 export const AnalyzeRequestSchema = z
   .object({
     requestId: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/),
-    profileId: z.enum(['general', 'website']),
+    profileId: z.enum(SUPPORTED_PROFILE_IDS),
     profileVersion: z.string().min(1).max(32),
     schemaVersion: z.literal(HYBRID_SCHEMA_VERSION),
     assist: z.literal(true),
@@ -73,7 +68,7 @@ export type ProviderGap = z.infer<typeof ProviderGapSchema>;
 export const ProviderStructuredOutputSchema = z
   .object({
     candidates: z.array(ProviderCandidateSchema).max(MAX_PROVIDER_SUGGESTIONS),
-    gaps: z.array(ProviderGapSchema).max(12),
+    gaps: z.array(ProviderGapSchema).max(MAX_GAPS),
   })
   .strict();
 
@@ -96,7 +91,7 @@ export const AnalyzeResponseSchema = z
     status: AnalyzeResponseStatusSchema,
     provider: ProviderNameSchema.nullable(),
     candidates: z.array(ProviderCandidateSchema).max(MAX_PROVIDER_SUGGESTIONS),
-    gaps: z.array(ProviderGapSchema).max(12),
+    gaps: z.array(ProviderGapSchema).max(MAX_GAPS),
     diagnostics: z.array(z.string().max(80)).max(16),
     partialCoverage: z.boolean(),
   })

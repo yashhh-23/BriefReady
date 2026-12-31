@@ -9,6 +9,8 @@ export interface GapContext {
   hasDeliverable: boolean;
   hasFlexibleTiming: boolean;
   hasLowCoverage: boolean;
+  /** Pages the client named after a stated count; compared with the count before a page-list gap is raised. */
+  pageList?: { stated: number; names: string[] };
 }
 
 /**
@@ -78,6 +80,7 @@ export function detectMissingGaps(
       if (field.skipIfSinglePage && ctx.isSinglePage) continue;
       // Only prompt for page.list when a multi-page count/range was stated without naming pages
       if (field.topicKey === 'page.list' && !hasMultiPageCount) continue;
+      if (field.topicKey === 'page.list' && ctx.pageList && ctx.pageList.names.length >= ctx.pageList.stated) continue;
     }
 
     // Check skip rules
@@ -94,6 +97,12 @@ export function detectMissingGaps(
       continue;
     }
 
+    const partial = field.topicKey === 'page.list' ? ctx.pageList : undefined;
+    const remaining = partial ? partial.stated - partial.names.length : 0;
+    const question = partial
+      ? `You named ${partial.names.length} of ${partial.stated} pages (${partial.names.join(', ')}). What ${remaining === 1 ? 'is the remaining page' : `are the ${remaining} remaining pages`}?`
+      : field.question;
+
     gaps.push({
       id: nextId(),
       finding: {
@@ -103,8 +112,11 @@ export function detectMissingGaps(
           subject: field.subject,
           phase: field.phase,
         },
-        reason: field.missingReason,
+        reason: partial
+          ? `${partial.names.length} of ${partial.stated} stated pages were named (${partial.names.join(', ')}).`
+          : field.missingReason,
         reasonCode: 'PROFILE_REQUIRED_GAP',
+        questionTemplate: question,
       },
       review: 'pending',
       sourceOrder: 100_000 + field.order,

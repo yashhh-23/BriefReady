@@ -1,21 +1,8 @@
-const ALLOWED_FIELDS = [
-  'deliverable',
-  'feature',
-  'page_scope',
-  'page_count',
-  'ownership',
-  'date',
-  'budget',
-  'price',
-  'acceptance',
-  'design_direction',
-  'timing_flexible',
-  'optional_scope',
-  'exclusion',
-];
+import { ALLOWED_FIELDS as FIELDS, ALLOWED_PHASES as PHASES, ALLOWED_POLARITIES as POLARITIES } from '../../shared/contracts.js';
 
-const ALLOWED_PHASES = ['launch', 'phase_two', 'later', 'delivery'];
-const ALLOWED_POLARITY = ['included', 'excluded', 'unclear'];
+const ALLOWED_FIELDS = [...FIELDS];
+const ALLOWED_PHASES = [...PHASES];
+const ALLOWED_POLARITY = [...POLARITIES];
 
 /**
  * Strict JSON Schema used for Groq and OpenRouter structured outputs.

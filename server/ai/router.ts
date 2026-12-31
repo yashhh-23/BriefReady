@@ -1,6 +1,7 @@
 import {
   buildSourceSegments,
   HYBRID_SCHEMA_VERSION,
+  MAX_GAPS,
   MAX_PROVIDER_SUGGESTIONS,
   ProviderCandidateSchema,
   ProviderGapSchema,
@@ -21,6 +22,7 @@ import {
   type RouterPolicy,
 } from './policy.js';
 import { buildUserPrompt } from './prompt.js';
+import { resolveProfileDescriptor } from './profiles.js';
 import { callGemini } from './providers/gemini.js';
 import { callGroq, type AdapterCallArgs } from './providers/groq.js';
 import { callOpenRouter } from './providers/openrouter.js';
@@ -38,8 +40,6 @@ export interface RouterDeps {
   policy?: RouterPolicy;
   externalSignal?: AbortSignal;
 }
-
-const MAX_GAPS = 12;
 
 /**
  * Validate provider JSON output strictly at the top-level envelope (A03):
@@ -145,6 +145,21 @@ export async function routeHybridAnalysis(
   const fetchFn = deps.fetchFn ?? fetch;
   const policy = deps.policy ?? createInMemoryPolicy(deps.config.dailyRequestCap);
 
+  // Reject an unknown profile version before any provider call or allowance charge.
+  const profile = resolveProfileDescriptor(payload.profileId, payload.profileVersion);
+  if (!profile) {
+    return {
+      requestId: payload.requestId,
+      schemaVersion: HYBRID_SCHEMA_VERSION,
+      status: 'invalid_request',
+      provider: null,
+      candidates: [],
+      gaps: [],
+      diagnostics: ['UNSUPPORTED_PROFILE_VERSION'],
+      partialCoverage: false,
+    };
+  }
+
   const enabledProviders = ORDERED_PROVIDERS.filter((p) => deps.config.providers[p].enabled);
   if (enabledProviders.length === 0) {
     return {
@@ -161,7 +176,7 @@ export async function routeHybridAnalysis(
 
   const segments = buildSourceSegments(payload.source);
   const maxSegmentId = segments.length > 0 ? segments.length - 1 : 0;
-  const userPrompt = buildUserPrompt(payload.profileId, segments);
+  const userPrompt = buildUserPrompt(profile, segments);
   const deadlineMs = clock() + policy.hardDeadlineMs;
   const diagnostics: string[] = [];
   let budgetCharged = false;

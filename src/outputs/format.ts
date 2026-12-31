@@ -1,7 +1,7 @@
 import type { OutputMode } from '../domain/types';
 import type { ReviewState } from '../review/actions';
 import { deriveBrief } from './brief';
-import { deriveQuestions } from './questions';
+import { deriveTrimmedQuestions } from './questions';
 
 export interface FormattedOutput {
   mode: OutputMode;
@@ -35,9 +35,7 @@ export function formatOutput(state: ReviewState, mode: OutputMode = state.output
 
   const brief = deriveBrief(state);
   // One derived list of grouped questions drives the editor, preview and clipboard.
-  const questions = deriveQuestions(state)
-    .map((q) => ({ ...q, text: q.text.trim() }))
-    .filter((q) => q.text.length > 0);
+  const questions = deriveTrimmedQuestions(state);
 
   if (mode === 'checklist') {
     if (brief.scopeItems.length === 0) {

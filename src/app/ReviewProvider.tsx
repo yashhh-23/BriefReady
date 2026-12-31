@@ -5,6 +5,7 @@ import { createIntlSegmenter } from '../adapters/segmentation';
 import { validateSourceInput } from '../domain/evidence';
 import type { AnalysisResult, ProfileId, SegmenterAdapter } from '../domain/types';
 import { analyzeRequest } from '../engine/analyze';
+import { getProfileVersion } from '../profiles/registry';
 import { loadProfile } from '../profiles/schema';
 import type { ReviewAction, ReviewState } from '../review/actions';
 import { createInitialReviewState, reviewReducer } from '../review/reducer';
@@ -194,7 +195,10 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
       sessionId: state.sessionId,
       revision: state.revision,
       profileId: state.analyzedProfileId ?? state.profileId,
-      profileVersion: state.analyzedProfileVersion ?? state.profileVersion ?? '1.0.0',
+      profileVersion: state.analyzedProfileVersion ??
+        state.profileVersion ??
+        getProfileVersion(state.analyzedProfileId ?? state.profileId) ??
+        '',
       source: state.analyzedSource,
       localDecisions: decisions,
     });

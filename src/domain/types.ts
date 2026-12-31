@@ -1,4 +1,6 @@
-export const MAX_SOURCE_CODE_POINTS = 10_000;
+import { MAX_CODE_POINTS } from '../../shared/contracts';
+
+export const MAX_SOURCE_CODE_POINTS = MAX_CODE_POINTS;
 
 export type ProfileId = 'general' | 'website';
 
@@ -76,6 +78,8 @@ export interface Decision {
   polarityConflict?: boolean;
   /** True when a reviewer edit or split wording is not supported by the attached quote (B05). */
   unsupportedEdit?: boolean;
+  /** True for items a reviewer tagged by hand. They never enter bulk evidence approval and need their own confirmation. */
+  reviewerAdded?: boolean;
   /** Source order index (first ref start offset or profile order fallback). */
   sourceOrder: number;
   /** Category for Round 2 fixed question ordering. */
@@ -186,10 +190,9 @@ interface ProfileDictionaries {
   knownFeatures: Record<string, string>;
   assetTerms: Record<string, string>;
   units: string[];
-  currencies: string[];
+  /** Named deliverables beyond the built-in patterns ("online store", "annual report"); site=true marks a web deliverable. */
+  deliverableAliases: Record<string, { subject: string; site: boolean }>;
   phaseTwoTerms: string[];
-  launchTerms: string[];
-  abbreviations: string[];
   nonEnglishHints: string[];
   promptInjectionHints: string[];
   speakerLabels: string[];
@@ -233,7 +236,10 @@ export interface AnalysisResult {
   unclassified: UnclassifiedSentence[];
   diagnostics: Diagnostic[];
   truncatedMatches: boolean;
+  /** Wall-clock time of the whole analysis: collection plus grouping, classification and gap detection. */
   durationMs: number;
+  /** Time spent collecting candidates (segmentation, rules, extraction), before grouping and finalization. */
+  collectionMs?: number;
 }
 
 export type OutputMode = 'brief' | 'checklist' | 'questions' | 'combined';

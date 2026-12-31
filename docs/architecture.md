@@ -40,3 +40,10 @@ Enforced via ESLint `no-restricted-imports` in `eslint.config.js`:
 - **Quota limitation:** `server/ai/policy.ts` keeps the daily counter and provider cooldowns in process memory. Serverless instances do not share them and cold starts reset them, so the cap is approximate (up to the cap per warm instance). Real limits belong in Vercel WAF rate limiting and provider quotas. A shared store (Redis or Vercel KV) is not implemented.
 - **Budget and fallback rules:** the daily cap is charged once before the first eligible provider attempt, so cooldown-only requests are free and return `rate_limited` with `PROVIDERS_COOLING_DOWN`. A response with claims but no verbatim quote match and no gaps triggers fallback to the next provider; an empty valid response is accepted. Oversized declared `Content-Length` cancels the unread body.
 - **Past-date warning:** `analyzeRequest` accepts an optional `today` so the `PAST_DATE` diagnostic is deterministic in tests. It defaults to the current date.
+
+## Profiles and shared contracts
+
+- `shared/contracts.ts` has no imports and is safe for browser and server. It defines the code-point limit, gap and suggestion limits, provider order, allowed fields, phases, polarities and `PROFILE_ALLOWLIST` (profile ID to supported versions). Zod validators, provider JSON schemas and runtime checks derive from these literals.
+- `src/profiles/registry.ts` lists the picker profiles and reads versions from the validated profile. Nothing else hard-codes a version.
+- `server/ai/profiles.ts` holds compact server-controlled profile descriptors. The router rejects an unknown ID or version (`UNSUPPORTED_PROFILE_VERSION`, status `invalid_request`) before charging allowance or calling a provider, and the prompt includes the descriptor. A unit test compares descriptors with the bundled profiles. When a profile version changes, update the profile JSON, `PROFILE_ALLOWLIST` and the descriptor together.
+- Gap questions come from the profile field (`questionTemplate`). Profile `deliverableAliases` extend deliverable recognition. Language grammar (numbers, currencies, abbreviations) stays in tested code.

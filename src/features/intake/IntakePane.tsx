@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useReview } from '../../app/ReviewProvider';
 import { countCodePoints, validateSourceInput } from '../../domain/evidence';
 import { MAX_SOURCE_CODE_POINTS, type ProfileId } from '../../domain/types';
+import { getProfileVersion, PROFILE_REGISTRY, SAMPLE_PROFILE_ID } from '../../profiles/registry';
 
 const SAMPLE_CAFE_REQUEST =
   'Build a one-page site for our café with a menu and a map. We’ll send the photos. Make it modern and launch ASAP. No online ordering at launch.';
@@ -19,7 +20,13 @@ export function IntakePane() {
 
   const applySample = () => {
     dispatch({ type: 'SET_DRAFT_SOURCE', sessionId: state.sessionId, value: SAMPLE_CAFE_REQUEST });
-    dispatch({ type: 'SET_PROFILE', sessionId: state.sessionId, profileId: 'website', profileVersion: '1.0.0' });
+    const sampleVersion = getProfileVersion(SAMPLE_PROFILE_ID);
+    dispatch({
+      type: 'SET_PROFILE',
+      sessionId: state.sessionId,
+      profileId: SAMPLE_PROFILE_ID,
+      ...(sampleVersion ? { profileVersion: sampleVersion } : {}),
+    });
     setConfirmReplace(false);
   };
 
@@ -105,8 +112,11 @@ export function IntakePane() {
                 })
               }
             >
-              <option value="website">Website</option>
-              <option value="general">General</option>
+              {PROFILE_REGISTRY.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.label}
+                </option>
+              ))}
             </select>
           </div>
 

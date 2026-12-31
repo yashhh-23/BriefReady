@@ -58,3 +58,42 @@
 - Dropped `export` from helpers and constants used only inside their own file.
 - Merged two identical subject normalizers into `canonicalSubject` in `src/domain/evidence.ts`.
 - No behavior change. Details in the task's `cleanup-report.md`.
+
+## Optimized fixings: evidence and manual tags (audit 1.1, 1.2)
+
+- `isGroundedInRefs` no longer treats a value made only of weak words ("custom interactive site") as supported. Those words need a literal or stem match in the quote.
+- Manual tags are `reviewerAdded`: the original quote stays as the evidence, they are skipped by bulk confirm, and each needs its own Accept. The wording is checked with the same validator and the row explanation says when it goes beyond the quote.
+- Manual tags inherit the phase from overlapping decisions or phase cues in the selection or clause. The tag form has a phase override. Mixed phases create an open question. Subjects keep the full normalized label, and a duplicate attaches the quote to the existing row (the UI asks first).
+
+## Optimized fixings: money, phases, numbers, owned objects (audit 1.3, 1.6, 1.7, 1.8, 1.4 cache)
+
+- `src/domain/quantities.ts` is the one number parser and currency table. Scope rules, time rules, the evidence validator and hybrid matching all use it. "eleven" now reads like "11" (words go up to twenty); "thirty pages" or "twenty five pages" are kept as a question (`QUANTITY_UNSUPPORTED`). "Rs.", "rupees" and "INR" all normalize to `inr`. `$` normalizes to `usd` for matching only and the original wording is always kept.
+- Amounts are classified from their own phrase first. "and" joins a range only after "between", and a bare second endpoint followed by pages, weeks and similar units is refused. A range with two currencies asks which applies (`MIXED_CURRENCY_RANGE`). Recurring charges such as hosting are `RECURRING_COST`, separate from the project fee. "Budget was X last year, now Y" keeps X as `PRIOR_BUDGET` context and Y as the budget.
+- Budgets compete only within the same phase, currency and billing period.
+- The clause phase now reaches budgets, prices, dates and ownership facts. `src/domain/phase.ts` holds the phase cues shared by the engine, the manual-tag path and display.
+- An object the client already has ("We have a logo and a menu") is not also a feature. The reviewer is asked whether it should appear, unless inclusion wording follows ("Please display it.").
+- Compiled profile tables are cached by profile object (WeakMap). `loadProfile` validates and freezes each bundled profile once; a changed profile must be a new object.
+
+## Optimized fixings: profiles, deliverables, shared contracts (audit 1.4, 1.5, section 2)
+
+- Missing gaps carry the matched profile field's `question` as `questionTemplate`, so "Design a logo." under General asks "What will you check before approving the final work?" and a changed in-memory profile question shows in the client text. The fallback table in `questionGroups.ts` and reviewer overrides still apply.
+- Vocabulary: `currencies`, `abbreviations` and `launchTerms` were never read at runtime, so they are removed from the profile schema and both profiles. Currency grammar stays in `src/domain/quantities.ts`, sentence abbreviations in `src/adapters/segmentation.ts`, and phase cues in `src/domain/phase.ts`, all in tested code. `phaseTwoTerms` and the other dictionaries remain profile settings.
+- Deliverables: profiles have `deliverableAliases` ("online store", "annual report", "business card" and similar). A conservative rule for "build/create/design/make/develop/produce a ..." with an object no pattern knows keeps the object as an unclear deliverable (`DELIVERABLE_UNFAMILIAR`), anchored to the real words, and asks about it. It never applies when a known deliverable, feature or owned object is in the clause.
+- Page lists: "3 pages for a website: Home, About and Contact" raises no page gap. Two names for three pages ask for the remaining page. Names must be capitalised or common page names, otherwise the list is ignored and the old question stays.
+- Shared contracts: `shared/contracts.ts` holds the 10,000 code-point limit, the gap and suggestion limits, provider names, fields, phases, polarities and the profile allowlist. `shared/analysis.ts`, `src/domain/types.ts`, `server/ai/schema.ts`, `server/ai/policy.ts` and the router derive from it.
+- Profile versions come from the validated profile through `src/profiles/registry.ts` (picker entries, sample profile, assisted request). The server resolves `profileId` and `profileVersion` against the allowlist (`server/ai/profiles.ts`). An unsupported version returns `invalid_request` with `UNSUPPORTED_PROFILE_VERSION` before any provider call or allowance charge. The prompt now carries a compact server-controlled profile description and states that the reviewer approves each suggestion.
+- `playwright.config.ts` derives the base URL, health URL and command from one host and port.
+- Golden fixture regenerated on purpose: profile questions now appear as `questionTemplate` and in generated text (website deliverable "What should the final output or website be?", general acceptance "...approving the final work?"), X-pages loses its page gap, X-store and X-report gain recognised deliverables.
+
+## Optimized-fixings: performance (FEAT-005)
+
+Output is unchanged: `tests/fixtures/golden-analysis.json` was not regenerated. Before and after numbers are in `.agents/tasks/task-optimized-fixings/perf.md`.
+
+- **Clause splitting (`src/engine/rules/polarity.ts`)**: `splitEmbeddedNegations` works on index ranges over one precomputed table (next embedded exclusion, next hedge, earliest completed negative cue, postfix cues), so it is O(T) and copies each token into one piece. The earlier version copied both sides at every comma or "and" (5,993,001 token references at 10,000 characters of money text, now 0).
+- **Money phrases (`src/engine/rules/time.ts`)**: range endpoints are looked up in a map keyed by start offset (longest endpoint wins when starts coincide), "between" is found by looking backwards from the amount, and overlap tests use `IntervalSet` (`src/engine/rules/intervals.ts`, binary search over a sorted union) instead of scanning every earlier range.
+- **Shared clause spans (`src/engine/rules/clauseSpans.ts`)**: possession and asset-object spans are found once per clause (weakly memoized on the clause object) and shared by `scope.ts`, `ownership.ts` and `analyze.ts`. `findAssetObjectSpans` now takes the profile and uses sticky compiled patterns instead of slicing text.
+- **Compiled patterns (`profileCache.ts`)**: known-feature tests, asset keys, relative timing terms and asset-object patterns are compiled once per profile object. Module-level constants replace regexes that were built per clause or per amount. Stateful (global or sticky) patterns reset `lastIndex` before use.
+- **Bounded extraction (`src/engine/analyze.ts`)**: each rule receives the remaining budget (400 + 1 minus candidates so far) and stops building candidates after the first excess match. Exactly 400 matches stay whole; 401 sets `truncatedMatches` and the `MATCH_LIMIT_REACHED` warning. A clause that can resolve "it" (and so remove an earlier question) is not capped. Polarity candidates are still emitted first in each sentence, so a negation is not pushed out by positive matches in the same sentence.
+- **Timing (`src/domain/types.ts`)**: `AnalysisResult.durationMs` now ends after grouping, classification and gap detection; the new optional `collectionMs` reports the collection phase alone.
+- **Question groups (`src/review/questionGroups.ts`, `src/outputs/questions.ts`)**: one visible/hidden partition (`selectQuestionPartition`) is memoized on the decision map, decision order, question order and analyzed source, held in a `WeakMap` so no client text outlives its state. `PreviewPane`, `QuestionsEditor`, `outputs/format.ts`, `outputs/questions.ts` and the reducer's `MOVE_QUESTION` read it. Arrays returned by these selectors are shared and must not be modified. Grouping uses a `Set` per group, a prebuilt order index and one grouping key per milestone.
+- **Tests**: `tests/integration/perf_work.test.ts` asserts work counts (token copies, array scans, constructed regular expressions) with generous linear bounds, the 400 versus 401 boundary, negation order, the timing fields, and group memo reuse. `tests/perf/bench.ts` now measures grouping cold.

@@ -1,10 +1,65 @@
-import { isValidSpan, normalizeToken, sliceSpan } from '../domain/evidence';
+import { canonicalSubject, getEnclosingClause, isValidSpan, normalizeToken, sliceSpan } from '../domain/evidence';
+import { LAUNCH_CUE_RE, PHASE_TWO_CUE_RE } from '../domain/phase';
 import { extractQuantitiesAndCurrencies, findScopeConflicts, isGroundedInRefs } from '../domain/invariants';
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
-import { findQuestionGroup, selectQuestionGroups } from './questionGroups';
+import { findQuestionGroup, selectQuestionPartition } from './questionGroups';
 
 const IDLE_AI_BANNER = { status: 'idle' as const, provider: null, message: null };
+
+const spansOverlap = (a: Span, b: Span) => a.revision === b.revision && a.start < b.end && b.start < a.end;
+
+/**
+ * Phase for a manual tag: taken from decisions whose quote or clause overlaps the selection, else from phase cues
+ * in the enclosing clause, else launch. More than one distinct phase means the phase is ambiguous.
+ */
+function resolveManualPhase(state: ReviewState, span: Span): { phase: string; ambiguous: boolean } {
+  const phases = new Set<string>();
+  for (const id of state.orderedIds) {
+    const d = state.byId[id];
+    if (!d || d.review === 'dismissed' || d.finding.kind === 'missing') continue;
+    const overlaps = d.finding.refs.some((r) => spansOverlap(r, span)) || (d.clauseSpan ? spansOverlap(d.clauseSpan, span) && d.finding.refs.some((r) => spansOverlap(r, span)) : false);
+    if (overlaps) phases.add(d.finding.topic.phase);
+  }
+  if (state.analyzedSource !== null) {
+    // Cues in the selected words win; otherwise use the enclosing clause.
+    const selected = sliceSpan(state.analyzedSource, span);
+    const hasCue = (t: string) => PHASE_TWO_CUE_RE.test(t) || LAUNCH_CUE_RE.test(t);
+    const text = hasCue(selected) ? selected : getEnclosingClause(state.analyzedSource, span).text;
+    if (PHASE_TWO_CUE_RE.test(text)) phases.add('phase_two');
+    if (LAUNCH_CUE_RE.test(text)) phases.add('launch');
+  }
+  if (phases.size > 1) return { phase: 'launch', ambiguous: true };
+  return { phase: phases.values().next().value ?? 'launch', ambiguous: false };
+}
+
+function findEquivalentDecision(state: ReviewState, field: string, subject: string, phase: string, status: 'included' | 'excluded' | 'unclear'): Decision | undefined {
+  const key = canonicalSubject(subject);
+  for (const id of state.orderedIds) {
+    const d = state.byId[id];
+    if (!d || d.review === 'dismissed' || d.finding.kind === 'missing') continue;
+    const f = d.finding;
+    if (f.topic.field !== field || f.topic.phase !== phase || canonicalSubject(f.topic.subject) !== key) continue;
+    if (f.kind === 'confirmed' ? f.scope === status : status === 'unclear') return d;
+  }
+  return undefined;
+}
+
+/** Existing row a manual tag would duplicate, so the UI can offer to attach the quote to it. */
+export function findManualDuplicate(
+  state: ReviewState,
+  span: Span,
+  field: string,
+  subject: string,
+  status: 'included' | 'excluded' | 'unclear',
+  phaseOverride?: string,
+): Decision | undefined {
+  if (state.analyzedSource === null) return undefined;
+  const resolved = phaseOverride ? { phase: phaseOverride, ambiguous: false } : resolveManualPhase(state, span);
+  if (resolved.ambiguous) return undefined;
+  const key = canonicalSubject(subject).replace(/ /g, '_') || 'manual';
+  return findEquivalentDecision(state, field, key, resolved.phase, status);
+}
 
 export function createInitialReviewState(sessionId = 1): ReviewState {
   return {
@@ -487,26 +542,64 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       const nextSeq = state.nextDecisionSeq + 1;
       const id = `d-${state.revision}-m${nextSeq}`;
       const value = action.value.trim() || quote;
+      const subject = canonicalSubject(action.subject || '').replace(/ /g, '_') || 'manual';
+
+      // Phase: reviewer override wins; otherwise inherit from the selected clause or overlapping decisions.
+      const inherited = action.phaseOverride
+        ? { phase: action.phase || 'launch', ambiguous: false }
+        : resolveManualPhase(state, action.span);
+      const phase = inherited.phase;
+      const ambiguous = inherited.ambiguous;
+      const status = ambiguous ? 'unclear' : action.status;
+
+      // Duplicate: attach the new quote to the equivalent row instead of creating a second one.
+      if (action.duplicate !== 'separate' && !ambiguous) {
+        const dup = findEquivalentDecision(state, action.field, subject, phase, status);
+        if (dup && dup.finding.kind !== 'missing') {
+          const hasRef = dup.finding.refs.some((r) => r.revision === action.span.revision && r.start <= action.span.start && r.end >= action.span.end);
+          const attached: Decision = hasRef
+            ? dup
+            : ({ ...dup, finding: { ...dup.finding, refs: [...dup.finding.refs, action.span] } } as Decision);
+          return {
+            ...state,
+            byId: { ...state.byId, [dup.id]: attached },
+            selectedDecisionId: dup.id,
+            activeSpan: action.span,
+            error: null,
+            hasWork: true,
+            announcement: `"${value}" already exists in this phase. Attached the quote to the existing row instead of adding another.`,
+          };
+        }
+      }
+
+      // One validator for every path: record when the reviewer's wording goes beyond the quote.
+      const grounded = isGroundedInRefs(value, state.analyzedSource, [action.span], `${action.field} ${subject.replace(/_/g, ' ')}`);
+      const topic = { field: action.field, subject, phase };
 
       let finding: Finding;
-      if (action.status === 'unclear') {
+      if (status === 'unclear') {
         finding = {
           kind: 'unclear',
-          topic: { field: action.field, subject: action.subject || 'manual', phase: action.phase || 'launch' },
+          topic,
           refs: [action.span],
-          reason: action.reason?.trim() || 'Added manually for clarification.',
-          reasonCode: 'MANUAL_UNCLEAR',
+          reason: ambiguous
+            ? `The selected words mention more than one phase, so "${value}" cannot be placed in a phase automatically.`
+            : action.reason?.trim() || 'Added manually for clarification.',
+          reasonCode: ambiguous ? 'MANUAL_PHASE_AMBIGUOUS' : 'MANUAL_UNCLEAR',
           value,
+          ...(ambiguous ? { questionTemplate: `Should "${value}" be part of launch or a later phase?` } : {}),
         };
       } else {
         finding = {
           kind: 'confirmed',
-          topic: { field: action.field, subject: action.subject || 'manual', phase: action.phase || 'launch' },
+          topic,
           refs: [action.span],
-          scope: action.status,
+          scope: status,
           value,
-          reasonCode: action.status === 'excluded' ? 'MANUAL_EXCLUSION' : 'MANUAL_INCLUSION',
-          explanation: `Manually tagged from "${quote}".`,
+          reasonCode: status === 'excluded' ? 'MANUAL_EXCLUSION' : 'MANUAL_INCLUSION',
+          explanation: grounded
+            ? `Reviewer-added from "${quote}".`
+            : `Reviewer-added from "${quote}". The wording goes beyond the quote and needs your own confirmation.`,
         };
       }
 
@@ -518,6 +611,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         category: action.category,
         origin: 'manual',
         provenance: ['local'],
+        reviewerAdded: true,
       };
 
       return {
@@ -525,12 +619,14 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         nextDecisionSeq: nextSeq,
         orderedIds: [...state.orderedIds, id],
         byId: { ...state.byId, [id]: decision },
-        questionOrder: action.status === 'unclear' ? [...state.questionOrder, id] : state.questionOrder,
+        questionOrder: status === 'unclear' ? [...state.questionOrder, id] : state.questionOrder,
         selectedDecisionId: id,
         activeSpan: action.span,
         error: null,
         hasWork: true,
-        announcement: `Added "${value}" as pending review item. Verify it to include it in outputs.`,
+        announcement: ambiguous
+          ? `Added "${value}" as an open question: the selected words mention more than one phase.`
+          : `Added "${value}" as a reviewer-added item. Confirm it separately to include it in outputs.`,
       };
     }
 
@@ -587,7 +683,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       for (const id of state.orderedIds) {
         const d = byId[id];
         if (!d || d.review !== 'pending' || d.finding.kind !== 'confirmed') continue;
-        if (d.polarityConflict || d.disputed || d.unsupportedEdit || conflicted.has(id)) {
+        if (d.polarityConflict || d.disputed || d.unsupportedEdit || d.reviewerAdded || conflicted.has(id)) {
           skippedCount++;
           continue;
         }
@@ -768,7 +864,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     }
 
     case 'MOVE_QUESTION': {
-      const visible = selectQuestionGroups(state).filter((g) => !g.hidden);
+      const visible = selectQuestionPartition(state).visible;
       const idx = visible.findIndex((g) => g.id === action.decisionId || g.decisionIds.includes(action.decisionId));
       if (idx < 0) return state;
       const targetIdx = action.direction === 'up' ? idx - 1 : idx + 1;

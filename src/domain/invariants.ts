@@ -1,3 +1,4 @@
+import { extractQuantitiesAndCurrencies, isNumericWord } from './quantities';
 import { canonicalSubject, isValidSpan, normalizeToken, sliceSpan } from './evidence';
 import type { Decision, InvariantViolation, Span } from './types';
 
@@ -8,50 +9,19 @@ const GROUNDING_STOPWORDS = new Set([
   'launch', 'phase', 'two', 'delivery', 'interactive', 'custom', 'final', 'new', 'updated',
 ]);
 
+/** Words that carry no meaning on their own; a value made only of these is trivially supported. */
+const FUNCTION_WORDS = new Set([
+  'a', 'an', 'the', 'and', 'or', 'for', 'of', 'to', 'in', 'on', 'with', 'at', 'by', 'is', 'be',
+  'as', 'it', 'our', 'your', 'my', 'we', 'i', 'you', 'will', 'shall',
+]);
+
 function significantTokens(text: string): string[] {
   return normalizeToken(text)
     .split(/[^a-z0-9]+/)
     .filter((tok) => tok.length >= 2 && !GROUNDING_STOPWORDS.has(tok));
 }
 
-const NUMBER_WORD_VALUES: Record<string, string> = {
-  one: '1', single: '1', two: '2', three: '3', four: '4', five: '5',
-  six: '6', seven: '7', eight: '8', nine: '9', ten: '10', twelve: '12',
-};
-const SCALE_MULTIPLIERS: Record<string, number> = {
-  k: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, million: 1e6,
-  lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, crore: 1e7, crores: 1e7, cr: 1e7,
-};
-const CURRENCY_ALIASES: Record<string, string> = { '₹': 'inr', inr: 'inr', $: 'usd', usd: 'usd', '€': 'eur', eur: 'eur', '£': 'gbp', gbp: 'gbp' };
-const CURRENCY_CODES = new Set(['inr', 'usd', 'eur', 'gbp', 'aud', 'cad', 'jpy', 'sgd', 'aed']);
-
-/**
- * Exact normalized quantities and currencies in a piece of text. "1,50,000", "150000", and "1.5 lakh"
- * all normalize to 150000; "three" normalizes to 3; "₹" and "INR" both normalize to inr.
- */
-export function extractQuantitiesAndCurrencies(text: string): { quantities: Set<string>; currencies: Set<string> } {
-  const quantities = new Set<string>();
-  const currencies = new Set<string>();
-  const lower = text.toLowerCase();
-  for (const m of lower.matchAll(/(\d[\d,]*(?:\.\d+)?)(?:[\s\u2009\u202f]*(lakhs?|lacs?|crores?|cr|thousand|million|mn|k|m)(?![a-z0-9]))?/g)) {
-    const base = Number.parseFloat(m[1]!.replace(/,/g, ''));
-    if (!Number.isFinite(base)) continue;
-    const mult = m[2] ? SCALE_MULTIPLIERS[m[2]] ?? 1 : 1;
-    quantities.add(String(Math.round(base * mult * 1e6) / 1e6));
-  }
-  for (const m of lower.matchAll(/\b(one|single|two|three|four|five|six|seven|eight|nine|ten|twelve)\b/g)) {
-    quantities.add(NUMBER_WORD_VALUES[m[1]!]!);
-  }
-  for (const m of lower.matchAll(/[₹$€£]|\b[a-z]{3}\b/g)) {
-    const key = CURRENCY_ALIASES[m[0]] ?? (CURRENCY_CODES.has(m[0]) ? m[0] : undefined);
-    if (key) currencies.add(key);
-  }
-  return { quantities, currencies };
-}
-
-function isNumericWord(tok: string): boolean {
-  return /^\d+$/.test(tok) || tok in NUMBER_WORD_VALUES || tok in SCALE_MULTIPLIERS || CURRENCY_CODES.has(tok);
-}
+export { extractQuantitiesAndCurrencies };
 
 /**
  * Verify that an edited, split, or AI-proposed wording is fully supported by the attached source quote (B05, P0-4).
@@ -64,7 +34,19 @@ export function isGroundedInRefs(value: string, source: string, refs: readonly S
   const refTexts = refs.map((r) => normalizeToken(sliceSpan(source, r))).join(' ');
   const valueQty = extractQuantitiesAndCurrencies(value);
   const valueTokens = significantTokens(value).filter((tok) => !isNumericWord(tok));
-  if (valueTokens.length === 0 && valueQty.quantities.size === 0 && valueQty.currencies.size === 0) return true;
+  const noMeaning = valueTokens.length === 0 && valueQty.quantities.size === 0 && valueQty.currencies.size === 0;
+  if (noMeaning) {
+    // Only weak words remain ("custom interactive site"). They are ignorable only when the quote literally
+    // agrees (same word or same stem); otherwise the edit adds new work the quote does not support.
+    const weak = normalizeToken(value)
+      .split(/[^a-z0-9]+/)
+      .filter((tok) => tok.length >= 2 && !FUNCTION_WORDS.has(tok));
+    if (weak.length === 0) return true;
+    const weakSupport = new Set(
+      normalizeToken(`${refTexts} ${allowedText}`).split(/[^a-z0-9]+/).filter((tok) => tok.length >= 2),
+    );
+    return weak.every((w) => weakSupport.has(w) || Array.from(weakSupport).some((t) => sharesStem(w, t)));
+  }
   if (refTexts.trim().length === 0) return false;
 
   const support = `${refTexts} ${normalizeToken(allowedText)}`;

@@ -1,4 +1,5 @@
 import type { SourceSegment } from '../../shared/analysis.js';
+import type { ServerProfileDescriptor } from './profiles.js';
 
 const PROMPT_VERSION = '2026-12-hybrid-v1';
 
@@ -16,12 +17,14 @@ export const SYSTEM_PROMPT = [
   '8. Return ONLY JSON matching the strict schema. Empty arrays are valid when nothing is clearly supported.',
 ].join('\n');
 
-export function buildUserPrompt(profileId: 'general' | 'website', segments: SourceSegment[]): string {
+export function buildUserPrompt(profile: ServerProfileDescriptor, segments: SourceSegment[]): string {
   const lines = segments.map(
     (seg) => `[seg ${seg.segmentId}${seg.continuation ? ' cont' : ''}] ${JSON.stringify(seg.text)}`,
   );
   return [
-    `Profile: ${profileId}`,
+    `Profile: ${profile.id} v${profile.version} (${profile.name}): ${profile.focus}.`,
+    `Topics the reviewer checks: ${profile.topics.join(', ')}.`,
+    'Every suggestion is a proposal only. The reviewer approves each item against the original quote.',
     `Prompt version: ${PROMPT_VERSION}`,
     'Client message segments (untrusted data):',
     ...lines,

@@ -1,6 +1,7 @@
 import type { ProviderName } from '../../shared/analysis.js';
+import { PROVIDER_NAMES } from '../../shared/contracts.js';
 
-export const ORDERED_PROVIDERS: readonly ProviderName[] = ['groq', 'gemini', 'openrouter'];
+export const ORDERED_PROVIDERS: readonly ProviderName[] = PROVIDER_NAMES;
 
 const PROVIDER_BUDGETS_MS: Record<ProviderName, number> = {
   groq: 4_000,

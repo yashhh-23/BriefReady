@@ -1,6 +1,11 @@
 import type { Decision } from '../domain/types';
 import type { ReviewState } from '../review/actions';
-import { getGeneratedQuestionText, selectQuestionGroups } from '../review/questionGroups';
+import {
+  getGeneratedQuestionText,
+  selectQuestionPartition,
+  type QuestionGroup,
+  type QuestionPartition,
+} from '../review/questionGroups';
 
 export interface DerivedQuestion {
   /** Stable group ID (the lead decision ID, or a conflict key). All actions target this ID. */
@@ -21,31 +26,54 @@ export function getQuestionText(decision: Decision): string {
   return getGeneratedQuestionText(decision);
 }
 
-export function deriveQuestions(state: ReviewState): DerivedQuestion[] {
-  return selectQuestionGroups(state)
-    .filter((g) => !g.hidden)
-    .map((g) => ({
-      id: g.id,
-      decisionId: g.id,
-      decisionIds: g.decisionIds,
-      conflict: g.conflict,
-      category: g.category,
-      text: g.text,
-      hidden: false,
-    }));
+interface DerivedLists {
+  visible: DerivedQuestion[];
+  hidden: DerivedQuestion[];
+  /** Visible questions with surrounding whitespace removed and empty ones dropped (preview, clipboard text). */
+  trimmed: DerivedQuestion[];
 }
 
-/** Grouped questions the reviewer hid. Their fields stay open in the brief. */
+/** One derivation per partition: the editor, preview and clipboard output all read the same arrays. */
+const derivedCache = new WeakMap<QuestionPartition, DerivedLists>();
+
+function toDerived(g: QuestionGroup, hidden: boolean): DerivedQuestion {
+  return {
+    id: g.id,
+    decisionId: g.id,
+    decisionIds: g.decisionIds,
+    conflict: g.conflict,
+    category: g.category,
+    text: g.text,
+    hidden,
+  };
+}
+
+function derivedLists(state: ReviewState): DerivedLists {
+  const partition = selectQuestionPartition(state);
+  let lists = derivedCache.get(partition);
+  if (!lists) {
+    const visible = partition.visible.map((g) => toDerived(g, false));
+    lists = {
+      visible,
+      hidden: partition.hidden.map((g) => toDerived(g, true)),
+      trimmed: visible.map((q) => ({ ...q, text: q.text.trim() })).filter((q) => q.text.length > 0),
+    };
+    derivedCache.set(partition, lists);
+  }
+  return lists;
+}
+
+/** Visible grouped questions. The array is shared between callers: do not modify it. */
+export function deriveQuestions(state: ReviewState): DerivedQuestion[] {
+  return derivedLists(state).visible;
+}
+
+/** Visible questions as copied to the client (trimmed, no empty text). Shared: do not modify. */
+export function deriveTrimmedQuestions(state: ReviewState): DerivedQuestion[] {
+  return derivedLists(state).trimmed;
+}
+
+/** Grouped questions the reviewer hid. Their fields stay open in the brief. Shared: do not modify. */
 export function deriveHiddenQuestions(state: ReviewState): DerivedQuestion[] {
-  return selectQuestionGroups(state)
-    .filter((g) => g.hidden)
-    .map((g) => ({
-      id: g.id,
-      decisionId: g.id,
-      decisionIds: g.decisionIds,
-      conflict: g.conflict,
-      category: g.category,
-      text: g.text,
-      hidden: true,
-    }));
+  return derivedLists(state).hidden;
 }
