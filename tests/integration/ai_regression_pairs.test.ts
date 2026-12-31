@@ -134,6 +134,39 @@ describe('AI claim regression pairs (quote support, value support, polarity, pha
     expect(r2.reason).toBe('PHASE_CONFLICT');
   });
 
+  it('does not let a model-chosen subject ground an unrelated value in a harmless quote', () => {
+    const source = 'Add a map and Stripe checkout.';
+    const { anchored, rejected } = anchorProviderCandidates(source, 1, [
+      { ...base, field: 'feature', subject: 'stripe checkout', value: 'Stripe checkout', quote: 'map' },
+    ]);
+    expect(anchored).toHaveLength(0);
+    expect(rejected[0]!.reasonCode).toBe('UNSUPPORTED_QUOTE_VALUE');
+    // The honest claim for the same sentence still anchors.
+    const ok = anchorProviderCandidates(source, 1, [
+      { ...base, field: 'feature', subject: 'stripe checkout', value: 'Stripe checkout', quote: 'Stripe checkout' },
+    ]);
+    expect(ok.anchored).toHaveLength(1);
+  });
+
+  it('only a later-phase cue in the quote sub-clause blocks a launch claim', () => {
+    const source = 'We want a blog now and will review feedback later.';
+    const mk = (quote: string) => anchorProviderCandidates(source, 1, [{ ...base, field: 'feature', subject: 'blog', value: 'blog', quote }]);
+    expect(mk('a blog').anchored).toHaveLength(1);
+    const later = anchorProviderCandidates('Launch with a menu, and a blog later.', 1, [
+      { ...base, field: 'feature', subject: 'blog', value: 'blog', quote: 'a blog' },
+    ]);
+    expect(later.rejected[0]?.reasonCode).toBe('PHASE_CONFLICT');
+  });
+
+  it('accepts hyphenated phase-two wording for a phase_two claim', () => {
+    for (const source of ['Phase-two: payments.', 'Phase 2: payments.', 'Phase-2: payments.']) {
+      const { anchored } = anchorProviderCandidates(source, 1, [
+        { ...base, field: 'feature', subject: 'payments', phase: 'phase_two', polarity: 'included', value: 'payments', quote: 'payments' },
+      ]);
+      expect(anchored, source).toHaveLength(1);
+    }
+  });
+
   it('accepts a quote that differs only by whitespace and typographic quotes, anchored to the original text', () => {
     const source = 'The client wants a  \u201cpremium\u201d  look.';
     const { anchored } = anchorProviderCandidates(source, 1, [

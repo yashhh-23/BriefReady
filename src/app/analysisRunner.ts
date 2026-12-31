@@ -1,4 +1,4 @@
-import type { AnalyzeResponsePayload } from '../../shared/analysis';
+import { fallbackWasUsed, type AnalyzeResponsePayload } from '../../shared/analysis';
 import type { AnalysisClient } from '../adapters/analysisClient';
 import type { Decision, ProfileId } from '../domain/types';
 import { anchorProviderCandidates } from '../engine/hybrid/anchor';
@@ -197,7 +197,7 @@ export function createAnalysisRunner(deps: {
       validationMs,
       acceptedCount: anchored.length,
       rejectedCount: rejected.length,
-      fallbackUsed: response.provider !== 'groq',
+      fallbackUsed: fallbackWasUsed(response),
     });
 
     // H05 fix: distinguish empty success, partial results, and unverifiable/rejected-all responses!

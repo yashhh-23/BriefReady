@@ -32,11 +32,27 @@ export interface RejectedCandidate {
 }
 
 const PHASE_WORDING_RE =
-  /\b(phase\s*(?:two|2|ii)|second\s+phase|next\s+phase|later|future|afterwards?|after\s+launch|post[- ]launch|v2|version\s*2|follow[- ]up)\b/i;
+  /\b(phase[\s-]*(?:two|2|ii)|second[\s-]+phase|next\s+phase|later|future|afterwards?|after\s+launch|post[- ]launch|v2|version\s*2|follow[- ]up)\b/i;
 const CONDITIONAL_OR_UNCERTAIN_RE =
   /\b(if|unless|maybe|perhaps|possibly|might|could|later|tbd|consider|depending)\b/i;
+const PHASE_BOUNDARY_RE = /[,;:]|\b(?:and|but|then|while|whereas)\b/gi;
 const NOT_ONLY_IDIOM_RE = /\bnot\s+only\b[\s\S]*\bbut\s+also\b/i;
 const FLEXIBLE_RE = /\bno\s+rush\b|\bno\s+deadline\b|\bflexible\b/i;
+
+/** The quote plus the words around it up to the nearest comma, semicolon, colon or coordinator inside its clause. */
+function subClauseAround(source: string, clause: { start: number; end: number }, span: Span): string {
+  const lastBoundary = (text: string) => {
+    let end = 0;
+    for (const m of text.matchAll(PHASE_BOUNDARY_RE)) end = m.index + m[0].length;
+    return end;
+  };
+  const before = source.slice(clause.start, span.start);
+  const after = source.slice(span.end, clause.end);
+  const firstAfter = after.search(new RegExp(PHASE_BOUNDARY_RE.source, 'i'));
+  return normalizeToken(
+    `${before.slice(lastBoundary(before))}${source.slice(span.start, span.end)}${firstAfter < 0 ? after : after.slice(0, firstAfter)}`,
+  );
+}
 
 /**
  * Anchor provider quotes strictly inside their declared segment (shared/quoteMatch: exact first, then the allowed
@@ -100,12 +116,8 @@ export function anchorProviderCandidates(
 
     // B03 fix: verify the quoted span ACTUALLY supports the proposed value & subject!
     // Never accept an invented feature ("Stripe checkout") anchored to an unrelated quote ("map").
-    const valueGrounded = isGroundedInRefs(
-      candidate.value,
-      source,
-      [span],
-      `${candidate.field} ${candidate.subject.replace(/_/g, ' ')}`,
-    );
+    // The value is grounded in the quoted span alone. Model-chosen labels (subject) never count as support.
+    const valueGrounded = isGroundedInRefs(candidate.value, source, [span], candidate.field);
     const subjectGrounded =
       candidate.subject === 'scope_item' ||
       candidate.subject === 'project' ||
@@ -115,9 +127,10 @@ export function anchorProviderCandidates(
 
     // A phase other than launch needs wording in the source that actually places the item in that phase.
     const phaseGrounded = candidate.phase === 'launch' || PHASE_WORDING_RE.test(clauseNorm);
+    const quoteSubClause = subClauseAround(source, clause, span);
 
     // The reverse also holds: wording that places the item later or in another phase can never become a launch claim.
-    const phaseConflict = candidate.phase === 'launch' && PHASE_WORDING_RE.test(clauseNorm);
+    const phaseConflict = candidate.phase === 'launch' && PHASE_WORDING_RE.test(quoteSubClause);
     if (phaseConflict) {
       rejected.push({ candidate, reasonCode: 'PHASE_CONFLICT' });
       continue;

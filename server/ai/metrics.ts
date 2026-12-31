@@ -1,4 +1,4 @@
-import type { AnalyzeResponsePayload } from '../../shared/analysis.js';
+import { fallbackWasUsed, type AnalyzeResponsePayload } from '../../shared/analysis.js';
 
 /**
  * Server-side timing record for one assisted request. Codes, counts and durations only: never source text,
@@ -23,7 +23,7 @@ export function buildServerAttemptLog(result: AnalyzeResponsePayload, durationMs
     status: result.status,
     provider: result.provider,
     durationMs: Math.max(0, Math.round(durationMs)),
-    fallbackUsed: result.provider !== null && result.provider !== 'groq',
+    fallbackUsed: fallbackWasUsed(result),
     candidateCount: result.candidates.length,
     gapCount: result.gaps.length,
     // Only machine codes pass through; anything else is dropped.

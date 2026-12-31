@@ -212,7 +212,7 @@ describe('assisted run metrics', () => {
     h.pending[0]!.resolve(
       response({
         provider: 'gemini',
-        diagnostics: ['GROQ_TIMEOUT'],
+        diagnostics: ['GROQ_ATTEMPTED', 'GROQ_TIMEOUT', 'GEMINI_ATTEMPTED'],
         candidates: [
           { field: 'feature', subject: 'map', phase: 'launch', polarity: 'included', value: 'map', segmentId: 0, quote: 'a map', question: '' },
           { field: 'feature', subject: 'chat', phase: 'launch', polarity: 'included', value: 'chat', segmentId: 0, quote: 'live chat', question: '' },

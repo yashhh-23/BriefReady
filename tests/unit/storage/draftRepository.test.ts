@@ -111,6 +111,22 @@ describe('draftRepository', () => {
     expect((await a.save(draft('A again'))).kind).toBe('conflict');
   });
 
+  it('opting in over an unrestored stored draft asks before replacing it (it may be another tab\'s live draft)', async () => {
+    const shared = { value: undefined as unknown };
+    const old = createDraftRepository(fakeBackend(shared), options);
+    await old.save(draft('old 1'));
+    await old.save(draft('old 2'));
+    const fresh = createDraftRepository(fakeBackend(shared), options);
+    const loaded = await fresh.load();
+    if (loaded.kind !== 'found') throw new Error('expected a stored draft');
+    // The repository cannot tell an ignored old draft from another tab's live one, so the first save asks.
+    expect(await fresh.save(draft('new'))).toEqual({ kind: 'conflict', reason: 'newer', storedGeneration: 2 });
+    expect((shared.value as { draft: PersistedDraft }).draft.draftSource).toBe('old 2');
+    // Restoring adopts the header, after which saves continue without a prompt.
+    fresh.adopt(loaded.header);
+    expect(await fresh.save(draft('new'))).toMatchObject({ kind: 'saved', generation: 3 });
+  });
+
   it('reports a conflict when another tab deleted the draft this tab was saving to', async () => {
     const shared = { value: undefined as unknown };
     const a = createDraftRepository(fakeBackend(shared), options);

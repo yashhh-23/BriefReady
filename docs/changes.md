@@ -201,6 +201,14 @@ Em dashes were removed from the privacy dialog, review banners, question editor 
 ### Features shipped in this release (Round 2 reliability)
 Unfamiliar requirement coverage and manual follow-up (FEAT-002); combined related questions (FEAT-003); whole-review undo and reversible re-analysis (FEAT-004); opt-in device draft recovery (FEAT-005); AI request lifecycle, shared quote matching, verified and rejected counts, metrics (FEAT-006); restaurant acceptance, equivalent amounts, hyphenated page counts, perf bench, accessibility checks and docs (FEAT-007).
 
+### Review fixes (Round 2)
+- Evidence check restored: an AI claim's `value` is grounded in the quoted span alone (plus the closed `field` name). The model-chosen `subject` no longer counts as support, so `quote: "map"`, `subject`/`value` "Stripe checkout" is rejected as `UNSUPPORTED_QUOTE_VALUE`. Regression tests fail if `anchor.ts` is reverted.
+- `PHASE_CONFLICT` only looks at the sub-clause around the quote (bounded by commas, semicolons, colons and "and/but/then/while"), so "We want a blog now and will review feedback later." keeps the blog claim. A later cue in the quote's own sub-clause still rejects a launch claim.
+- Phase-two wording accepts "phase-two", "phase-2" and "second-phase" for `phase_two` claims.
+- Opting in to saving while a stored draft was not restored still asks before the first save replaces it, because that draft may be another tab's live draft (the two-tab e2e depends on this). The prompt now says the saved draft is "from another tab or an earlier visit" instead of blaming another tab.
+- `fallbackUsed` (server log and client metric) is true only when another provider was actually attempted first. The router records `<PROVIDER>_ATTEMPTED` diagnostics; an unconfigured or cooling-down Groq is no longer counted as a fallback.
+- Golden fixtures: unchanged.
+
 ### Deferred and why
 - 5/4/3 s provider budgets with 13 s server and 15 s client deadlines, and 800/1,400/2,000 output-token experiments: they need real provider latency and truncation data and the sandbox has none. Current 4/4/3 s, 12 s, 14 s and 2,400 tokens stay.
 - Side-by-side resolver for competing values: the combined question and the pair-dispute flow cover the need; a visual resolver would be a new UI surface without evidence it is needed.

@@ -70,7 +70,7 @@ export function RecoveryBanner() {
       {status === 'conflict' && (
         <div className="banner banner-warning" role="alert" data-testid="recovery-conflict">
           <span>
-            Another tab saved a different draft on this device. Replacing it discards that version.
+            A different draft is already saved on this device, from another tab or an earlier visit. Replacing it discards that version.
           </span>
           <span style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="btn btn-sm" onClick={recovery.replaceNewer} data-testid="recovery-replace">

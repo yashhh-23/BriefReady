@@ -236,6 +236,7 @@ export async function routeHybridAnalysis(
       budgetCharged = true;
     }
     attempted = true;
+    diagnostics.push(`${providerName.toUpperCase()}_ATTEMPTED`);
 
     const attemptTimeout = Math.min(policy.budgetsMs[providerName], remaining);
     const controller = new AbortController();
