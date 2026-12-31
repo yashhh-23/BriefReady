@@ -85,7 +85,7 @@ const SCALE_MULTIPLIERS: Record<string, number> = {
 };
 
 /** Numeric value of an amount token such as "1,50,000", "₹1.5 lakh" digits, "20k". Null when unreadable. */
-export function parseAmountValue(token: string): number | null {
+function parseAmountValue(token: string): number | null {
   const m = /^(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z]*)$/.exec(token.trim());
   if (!m) return null;
   const n = Number.parseFloat(m[1]!.replace(/,/g, ''));
@@ -107,7 +107,7 @@ interface MoneyPhrase {
  * Find whole monetary phrases (amount, scale word, comparator, and both range endpoints)
  * so that atomic numbers are never extracted from inside them.
  */
-export function findMoneyPhrases(text: string): MoneyPhrase[] {
+function findMoneyPhrases(text: string): MoneyPhrase[] {
   interface Endpoint { start: number; end: number; num: string }
   const endpoints: Endpoint[] = [];
   for (const [re, numGroup] of [[PREFIX_CURRENCY_RE, 4], [SUFFIX_CURRENCY_RE, 2]] as const) {

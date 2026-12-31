@@ -34,20 +34,3 @@ export function tokenizeSentence(segment: SentenceSegment, sentenceIndex: number
 
   return tokens;
 }
-
-export function trimTrailingPunctuation(source: string, start: number, end: number): { start: number; end: number } {
-  let s = start;
-  let e = end;
-  while (s < e && (source[s] === ' ' || source[s] === '\t' || source[s] === ',' || source[s] === ';')) s++;
-  while (
-    e > s &&
-    (source[e - 1] === ' ' ||
-      source[e - 1] === '\t' ||
-      source[e - 1] === '.' ||
-      source[e - 1] === ',' ||
-      source[e - 1] === ';')
-  ) {
-    e--;
-  }
-  return { start: s, end: e };
-}

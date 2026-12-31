@@ -42,7 +42,7 @@ export function createInitialReviewState(sessionId = 1): ReviewState {
   };
 }
 
-export function computeIsStale(
+function computeIsStale(
   analyzedSource: string | null,
   analyzedProfileId: ProfileId | null,
   analyzedProfileVersion: string | null,

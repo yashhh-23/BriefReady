@@ -13,7 +13,7 @@ import type {
   UnclassifiedSentence,
 } from '../domain/types';
 
-export type WorkspaceView = 'request' | 'review' | 'output';
+type WorkspaceView = 'request' | 'review' | 'output';
 
 export interface ReviewState {
   sessionId: number;

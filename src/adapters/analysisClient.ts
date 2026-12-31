@@ -6,7 +6,7 @@ import {
 } from '../../shared/analysis';
 import type { ProfileId } from '../domain/types';
 
-export const CLIENT_AI_DEADLINE_MS = 14_000;
+const CLIENT_AI_DEADLINE_MS = 14_000;
 
 export interface AnalysisClient {
   analyzeAssisted(args: {

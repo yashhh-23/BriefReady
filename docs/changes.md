@@ -51,3 +51,10 @@
 - **B1:** `server/ai/router.ts` charges the daily cap once before the first eligible provider attempt. When every configured provider is cooling down, it returns `rate_limited` with `PROVIDERS_COOLING_DOWN` and the client shows a temporary rate-limit message. Quota and cooldown state stay per instance.
 - **B2:** a provider response whose claims all lack a verbatim quote in their segment, with no gaps, falls through to the next provider. Empty valid responses are still accepted. The browser anchor check is unchanged.
 - **B3:** `readBoundedText` cancels the unread body on a declared oversize `Content-Length`, ignoring cancel errors.
+
+## Round 3 cleanup
+
+- Removed unused code: `isSameSpan`, `trimTrailingPunctuation`, `formatDecisionStatusWord`, `getAllProfiles`, and two unused response types.
+- Dropped `export` from helpers and constants used only inside their own file.
+- Merged two identical subject normalizers into `canonicalSubject` in `src/domain/evidence.ts`.
+- No behavior change. Details in the task's `cleanup-report.md`.

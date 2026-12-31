@@ -60,7 +60,7 @@ const ProfileDictionariesSchema = z.object({
   acceptanceTerms: z.array(z.string()),
 });
 
-export const ReviewProfileSchema = z.object({
+const ReviewProfileSchema = z.object({
   id: z.enum(['general', 'website']),
   version: z.string().min(1),
   name: z.string().min(1),
@@ -105,13 +105,4 @@ export function validateProfile(raw: unknown, expectedId: ProfileId): ProfileLoa
 export function loadProfile(id: ProfileId): ProfileLoadResult | ProfileLoadError {
   const raw = id === 'website' ? websiteRaw : generalRaw;
   return validateProfile(raw, id);
-}
-
-export function getAllProfiles(): Record<ProfileId, ReviewProfile | null> {
-  const general = loadProfile('general');
-  const website = loadProfile('website');
-  return {
-    general: general.ok ? general.profile : null,
-    website: website.ok ? website.profile : null,
-  };
 }

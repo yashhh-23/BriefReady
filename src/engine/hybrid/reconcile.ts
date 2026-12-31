@@ -1,5 +1,5 @@
 import type { ProviderGap, ProviderName } from '../../../shared/analysis';
-import { normalizeToken } from '../../domain/evidence';
+import { canonicalSubject, normalizeToken } from '../../domain/evidence';
 import { extractQuantitiesAndCurrencies } from '../../domain/invariants';
 import {
   topicKey,
@@ -44,10 +44,6 @@ function isValueCompatible(incomingNorm: string, existingNorm: string): boolean 
 
 const SCOPE_FIELDS = new Set(['feature', 'deliverable', 'exclusion']);
 const BUDGET_FIELDS = new Set(['budget', 'price']);
-
-function canonicalSubject(subject: string): string {
-  return normalizeToken(subject).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
-}
 
 /**
  * Existing decisions that describe the same thing as an incoming claim (P1-5): same topic, or for scope and budget claims

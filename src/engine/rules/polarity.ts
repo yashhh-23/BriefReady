@@ -133,7 +133,7 @@ function hasNegativeCue(group: Token[]): boolean {
   return group.some((_, i) => isPrefixCueAt(group, i));
 }
 
-export function findNegationTokenIndex(
+function findNegationTokenIndex(
   rawGroup: Token[],
   exclusionSet: Set<string>,
   idiomNotOnly: boolean,

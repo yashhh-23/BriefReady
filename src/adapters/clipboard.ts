@@ -1,4 +1,4 @@
-export interface ClipboardWriteResult {
+interface ClipboardWriteResult {
   ok: boolean;
   errorCode?: 'EMPTY' | 'UNAVAILABLE' | 'DENIED';
   message?: string;

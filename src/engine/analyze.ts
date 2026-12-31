@@ -18,7 +18,7 @@ import { detectPastDates, extractTimeAndCostCandidates } from './rules/time';
 import { segmentSource } from './segment';
 import { tokenizeSentence } from './tokenize';
 
-export const MAX_AUTO_CANDIDATES = 400;
+const MAX_AUTO_CANDIDATES = 400;
 
 export interface AnalyzeOptions {
   source: string;
@@ -30,7 +30,7 @@ export interface AnalyzeOptions {
   today?: Date;
 }
 
-export interface CollectedAnalysis {
+interface CollectedAnalysis {
   candidates: CandidateFinding[];
   unclassified: UnclassifiedSentence[];
   diagnostics: Diagnostic[];
@@ -125,7 +125,7 @@ function resolveBuildOne(
  * Pure pass 1–3 collector separated from finalisation so local and hybrid
  * candidate sets can share grouping, classification, and gap detection.
  */
-export function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAnalysis {
+function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAnalysis {
   const { source, revision, profile, segmenter } = options;
   const validation = validateSourceInput(source);
   const diagnostics: Diagnostic[] = [];
@@ -274,7 +274,7 @@ export function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): Coll
 /**
  * Pure pass 4 finaliser: group, classify, suggest profile, and detect missing gaps.
  */
-export function finalizeAnalysis(
+function finalizeAnalysis(
   collected: CollectedAnalysis,
   options: {
     source: string;

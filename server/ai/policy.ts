@@ -2,18 +2,18 @@ import type { ProviderName } from '../../shared/analysis.js';
 
 export const ORDERED_PROVIDERS: readonly ProviderName[] = ['groq', 'gemini', 'openrouter'];
 
-export const PROVIDER_BUDGETS_MS: Record<ProviderName, number> = {
+const PROVIDER_BUDGETS_MS: Record<ProviderName, number> = {
   groq: 4_000,
   gemini: 4_000,
   openrouter: 3_000,
 };
 
-export const HARD_SERVER_DEADLINE_MS = 12_000;
+const HARD_SERVER_DEADLINE_MS = 12_000;
 export const MIN_ATTEMPT_REMAINING_MS = 400;
-export const MAX_PROVIDER_RESPONSE_BYTES = 128 * 1024;
+const MAX_PROVIDER_RESPONSE_BYTES = 128 * 1024;
 export const MAX_OUTPUT_TOKENS = 2_400;
 
-export type FailureKind =
+type FailureKind =
   | 'recoverable'
   | 'config'
   | 'terminal_policy'

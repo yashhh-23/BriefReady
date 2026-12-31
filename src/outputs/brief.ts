@@ -1,4 +1,3 @@
-import type { Decision } from '../domain/types';
 import type { ReviewState } from '../review/actions';
 import {
   formatTopicLabel,
@@ -68,17 +67,4 @@ export function deriveBrief(state: ReviewState): DerivedBrief {
       facts.length === 0 &&
       openLabels.length === 0,
   };
-}
-
-export function formatDecisionStatusWord(decision: Decision): string {
-  if (decision.review === 'dismissed') return 'Dismissed';
-  if (decision.disputed) return 'Disputed — unclear';
-  if (decision.finding.kind === 'missing') return 'Missing';
-  if (decision.finding.kind === 'unclear') {
-    return decision.review === 'accepted' ? 'Open (acknowledged)' : 'Unclear (pending)';
-  }
-  if (decision.finding.scope === 'excluded') {
-    return decision.review === 'accepted' ? 'Confirmed exclusion' : 'Exclusion (pending)';
-  }
-  return decision.review === 'accepted' ? 'Confirmed' : 'Pending review';
 }

@@ -4,14 +4,14 @@ export const HYBRID_SCHEMA_VERSION = '1.0';
 export const MAX_REQUEST_BYTES = 96 * 1024; // 96 KiB leaves headroom for JSON escaping
 export const MAX_CODE_POINTS = 10_000;
 export const MAX_PROVIDER_SUGGESTIONS = 32;
-export const MAX_QUOTE_UTF16 = 240;
-export const MAX_VALUE_UTF16 = 160;
-export const MAX_QUESTION_UTF16 = 200;
+const MAX_QUOTE_UTF16 = 240;
+const MAX_VALUE_UTF16 = 160;
+const MAX_QUESTION_UTF16 = 200;
 
-export const ProviderNameSchema = z.enum(['groq', 'gemini', 'openrouter']);
+const ProviderNameSchema = z.enum(['groq', 'gemini', 'openrouter']);
 export type ProviderName = z.infer<typeof ProviderNameSchema>;
 
-export const AllowedFieldSchema = z.enum([
+const AllowedFieldSchema = z.enum([
   'deliverable',
   'feature',
   'page_scope',
@@ -27,8 +27,8 @@ export const AllowedFieldSchema = z.enum([
   'exclusion',
 ]);
 
-export const AllowedPhaseSchema = z.enum(['launch', 'phase_two', 'later', 'delivery']);
-export const AllowedPolaritySchema = z.enum(['included', 'excluded', 'unclear']);
+const AllowedPhaseSchema = z.enum(['launch', 'phase_two', 'later', 'delivery']);
+const AllowedPolaritySchema = z.enum(['included', 'excluded', 'unclear']);
 
 export const AnalyzeRequestSchema = z
   .object({
@@ -77,9 +77,8 @@ export const ProviderStructuredOutputSchema = z
   })
   .strict();
 
-export type ProviderStructuredOutput = z.infer<typeof ProviderStructuredOutputSchema>;
 
-export const AnalyzeResponseStatusSchema = z.enum([
+const AnalyzeResponseStatusSchema = z.enum([
   'ok',
   'partial',
   'unavailable',
@@ -89,7 +88,6 @@ export const AnalyzeResponseStatusSchema = z.enum([
   'invalid_request',
 ]);
 
-export type AnalyzeResponseStatus = z.infer<typeof AnalyzeResponseStatusSchema>;
 
 export const AnalyzeResponseSchema = z
   .object({
