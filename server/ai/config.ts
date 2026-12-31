@@ -1,4 +1,4 @@
-import type { ProviderName } from '../../shared/analysis';
+import type { ProviderName } from '../../shared/analysis.js';
 
 export interface ProviderConfig {
   provider: ProviderName;

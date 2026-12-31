@@ -1,4 +1,4 @@
-import type { SourceSegment } from '../../shared/analysis';
+import type { SourceSegment } from '../../shared/analysis.js';
 
 export const PROMPT_VERSION = '2026-12-hybrid-v1';
 

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { loadServerAiConfig } from '../server/ai/config';
-import { createInMemoryPolicy } from '../server/ai/policy';
-import { routeHybridAnalysis } from '../server/ai/router';
+import { loadServerAiConfig } from '../server/ai/config.js';
+import { createInMemoryPolicy } from '../server/ai/policy.js';
+import { routeHybridAnalysis } from '../server/ai/router.js';
 import {
   AnalyzeRequestSchema,
   countUnicodeCodePoints,
@@ -10,7 +10,7 @@ import {
   MAX_CODE_POINTS,
   MAX_REQUEST_BYTES,
   type AnalyzeResponsePayload,
-} from '../shared/analysis';
+} from '../shared/analysis.js';
 
 const sharedPolicy = createInMemoryPolicy(loadServerAiConfig().dailyRequestCap);
 
@@ -26,6 +26,7 @@ function readRawBodyBounded(req: IncomingMessage, maxBytes: number): Promise<str
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
     let total = 0;
+    let tooLarge = false;
     let settled = false;
 
     const finish = (val: string | null) => {
@@ -37,14 +38,17 @@ function readRawBodyBounded(req: IncomingMessage, maxBytes: number): Promise<str
     req.on('data', (chunk: Buffer) => {
       total += chunk.length;
       if (total > maxBytes) {
-        finish(null);
-        req.destroy();
+        // A04 fix: drain remaining bytes instead of destroying socket so the 413 JSON response delivers cleanly.
+        tooLarge = true;
+        chunks.length = 0;
         return;
       }
-      chunks.push(chunk);
+      if (!tooLarge) {
+        chunks.push(chunk);
+      }
     });
     req.on('end', () => {
-      finish(Buffer.concat(chunks).toString('utf8'));
+      finish(tooLarge ? null : Buffer.concat(chunks).toString('utf8'));
     });
     req.on('error', () => finish(null));
   });
@@ -174,7 +178,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   const abortController = new AbortController();
-  req.on('close', () => abortController.abort());
+  // In Node.js 18+/24, req 'close' fires after the request body finishes reading —
+  // only abort when the response closes before finishing!
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      abortController.abort();
+    }
+  });
 
   try {
     const result = await routeHybridAnalysis(payload, {

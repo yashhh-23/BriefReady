@@ -1,4 +1,4 @@
-import type { ProviderName } from '../../shared/analysis';
+import type { ProviderName } from '../../shared/analysis.js';
 
 export const ORDERED_PROVIDERS: readonly ProviderName[] = ['groq', 'gemini', 'openrouter'];
 
@@ -11,12 +11,12 @@ export const PROVIDER_BUDGETS_MS: Record<ProviderName, number> = {
 export const HARD_SERVER_DEADLINE_MS = 12_000;
 export const MIN_ATTEMPT_REMAINING_MS = 400;
 export const MAX_PROVIDER_RESPONSE_BYTES = 128 * 1024;
-export const MAX_OUTPUT_TOKENS = 1_200;
+export const MAX_OUTPUT_TOKENS = 2_400;
 
 export type FailureKind =
-  | 'recoverable'     // timeout, network, 408, vendor 429, 5xx, truncated/unparsable JSON
-  | 'config'          // missing/bad key, retired model, adapter schema mismatch
-  | 'terminal_policy' // refusal, moderation, blocked region, ambiguous permission denial
+  | 'recoverable'
+  | 'config'
+  | 'terminal_policy'
   | 'invalid_request';
 
 export interface ProviderAttemptResult {
@@ -27,7 +27,11 @@ export interface ProviderAttemptResult {
   reasonCode?: string;
   retryAfterMs?: number;
   partial?: boolean;
+  /** Time until HTTP response headers arrived (A02). */
+  headersMs?: number;
+  /** Total wall time including reading the full response body (A02). */
   latencyMs: number;
+  bytesRead?: number;
 }
 
 export interface RouterPolicy {
@@ -39,9 +43,6 @@ export interface RouterPolicy {
   consumeBudget(nowMs: number): boolean;
 }
 
-/**
- * Per-instance in-memory policy helper (optimization / defense-in-depth alongside edge WAF rate limits).
- */
 export function createInMemoryPolicy(dailyCap = 200): RouterPolicy {
   const cooldownUntil = new Map<ProviderName, number>();
   let dayKey = '';
@@ -60,8 +61,7 @@ export function createInMemoryPolicy(dailyCap = 200): RouterPolicy {
     hardDeadlineMs: HARD_SERVER_DEADLINE_MS,
     dailyCap,
     isCoolingDown(provider, nowMs) {
-      const until = cooldownUntil.get(provider) ?? 0;
-      return nowMs < until;
+      return nowMs < (cooldownUntil.get(provider) ?? 0);
     },
     recordCooldown(provider, nowMs, retryAfterMs = 15_000) {
       const bounded = Math.max(1_000, Math.min(retryAfterMs, 120_000));
@@ -89,13 +89,54 @@ export function parseRetryAfterMs(headerVal: string | null): number {
   return 15_000;
 }
 
-export async function readBoundedText(response: Response, maxBytes = MAX_PROVIDER_RESPONSE_BYTES): Promise<string | null> {
+/**
+ * Stream-read response body counting UTF-8 bytes (A05) and cancelling immediately
+ * once maxBytes is exceeded — even when Content-Length is missing.
+ */
+export async function readBoundedText(
+  response: Response,
+  maxBytes = MAX_PROVIDER_RESPONSE_BYTES,
+): Promise<{ text: string; bytes: number } | null> {
   const contentLength = response.headers.get('content-length');
   if (contentLength) {
     const n = Number.parseInt(contentLength, 10);
     if (Number.isFinite(n) && n > maxBytes) return null;
   }
-  const text = await response.text();
-  if (text.length > maxBytes) return null;
-  return text;
+
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const text = await response.text();
+    const bytes = Buffer.byteLength(text, 'utf8');
+    return bytes > maxBytes ? null : { text, bytes };
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      try {
+        await reader.cancel();
+      } catch {
+        // ignore cancel errors
+      }
+      return null;
+    }
+    chunks.push(value);
+  }
+
+  const combined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return {
+    text: new TextDecoder('utf-8').decode(combined),
+    bytes: total,
+  };
 }

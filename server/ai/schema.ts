@@ -1,10 +1,3 @@
-import {
-  MAX_PROVIDER_SUGGESTIONS,
-  MAX_QUESTION_UTF16,
-  MAX_QUOTE_UTF16,
-  MAX_VALUE_UTF16,
-} from '../../shared/analysis';
-
 const ALLOWED_FIELDS = [
   'deliverable',
   'feature',
@@ -26,7 +19,8 @@ const ALLOWED_POLARITY = ['included', 'excluded', 'unclear'];
 
 /**
  * Strict JSON Schema used for Groq and OpenRouter structured outputs.
- * Every object field is required and additionalProperties is false.
+ * Keeps only widely supported strict-mode keywords (Zod still enforces exact
+ * minLength, maxLength, maxItems, and minimum server-side).
  */
 export const STRICT_JSON_SCHEMA = {
   type: 'object',
@@ -35,36 +29,34 @@ export const STRICT_JSON_SCHEMA = {
   properties: {
     candidates: {
       type: 'array',
-      maxItems: MAX_PROVIDER_SUGGESTIONS,
       items: {
         type: 'object',
         additionalProperties: false,
         required: ['field', 'subject', 'phase', 'polarity', 'value', 'segmentId', 'quote', 'question'],
         properties: {
           field: { type: 'string', enum: ALLOWED_FIELDS },
-          subject: { type: 'string', minLength: 1, maxLength: 64 },
+          subject: { type: 'string' },
           phase: { type: 'string', enum: ALLOWED_PHASES },
           polarity: { type: 'string', enum: ALLOWED_POLARITY },
-          value: { type: 'string', minLength: 1, maxLength: MAX_VALUE_UTF16 },
-          segmentId: { type: 'integer', minimum: 0 },
-          quote: { type: 'string', minLength: 1, maxLength: MAX_QUOTE_UTF16 },
-          question: { type: 'string', maxLength: MAX_QUESTION_UTF16 },
+          value: { type: 'string' },
+          segmentId: { type: 'integer' },
+          quote: { type: 'string' },
+          question: { type: 'string' },
         },
       },
     },
     gaps: {
       type: 'array',
-      maxItems: 12,
       items: {
         type: 'object',
         additionalProperties: false,
         required: ['field', 'subject', 'phase', 'reason', 'question'],
         properties: {
           field: { type: 'string', enum: ALLOWED_FIELDS },
-          subject: { type: 'string', minLength: 1, maxLength: 64 },
+          subject: { type: 'string' },
           phase: { type: 'string', enum: ALLOWED_PHASES },
-          reason: { type: 'string', minLength: 1, maxLength: 200 },
-          question: { type: 'string', minLength: 1, maxLength: MAX_QUESTION_UTF16 },
+          reason: { type: 'string' },
+          question: { type: 'string' },
         },
       },
     },

@@ -1,7 +1,7 @@
-import type { ProviderConfig } from '../config';
-import { MAX_OUTPUT_TOKENS, parseRetryAfterMs, readBoundedText, type ProviderAttemptResult } from '../policy';
-import { SYSTEM_PROMPT } from '../prompt';
-import { STRICT_JSON_SCHEMA } from '../schema';
+import type { ProviderConfig } from '../config.js';
+import { MAX_OUTPUT_TOKENS, parseRetryAfterMs, readBoundedText, type ProviderAttemptResult } from '../policy.js';
+import { SYSTEM_PROMPT } from '../prompt.js';
+import { STRICT_JSON_SCHEMA } from '../schema.js';
 
 export interface AdapterCallArgs {
   config: ProviderConfig;
@@ -13,15 +13,15 @@ export interface AdapterCallArgs {
 
 /**
  * Groq Chat Completions adapter with strict JSON Schema output.
- * No SDK, no streaming, no tools, no internal retries.
+ * A01 & A02 fix: wraps headers + body read + parse in error boundary and records full wall latency.
  */
 export async function callGroq(args: AdapterCallArgs): Promise<ProviderAttemptResult> {
   const { config, userPrompt, signal, fetchFn, clock } = args;
   const started = clock();
+  let headersMs = 0;
 
-  let res: Response;
   try {
-    res = await fetchFn('https://api.groq.com/openai/v1/chat/completions', {
+    const res = await fetchFn('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       signal,
       headers: {
@@ -31,7 +31,7 @@ export async function callGroq(args: AdapterCallArgs): Promise<ProviderAttemptRe
       body: JSON.stringify({
         model: config.model,
         temperature: 0,
-        max_tokens: MAX_OUTPUT_TOKENS,
+        max_completion_tokens: MAX_OUTPUT_TOKENS,
         stream: false,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
@@ -47,79 +47,75 @@ export async function callGroq(args: AdapterCallArgs): Promise<ProviderAttemptRe
         },
       }),
     });
-  } catch (err) {
-    const isAbort = err instanceof Error && err.name === 'AbortError';
-    return {
-      ok: false,
-      provider: 'groq',
-      failureKind: 'recoverable',
-      reasonCode: isAbort ? 'GROQ_TIMEOUT' : 'GROQ_NETWORK_ERROR',
-      latencyMs: Math.max(0, clock() - started),
-    };
-  }
 
-  const latencyMs = Math.max(0, clock() - started);
+    headersMs = Math.max(0, clock() - started);
 
-  if (res.status === 429) {
-    return {
-      ok: false,
-      provider: 'groq',
-      failureKind: 'recoverable',
-      reasonCode: 'GROQ_RATE_LIMIT',
-      retryAfterMs: parseRetryAfterMs(res.headers.get('retry-after')),
-      latencyMs,
-    };
-  }
-  if (res.status === 401 || res.status === 404) {
-    return {
-      ok: false,
-      provider: 'groq',
-      failureKind: 'config',
-      reasonCode: res.status === 401 ? 'GROQ_AUTH_CONFIG' : 'GROQ_MODEL_MISSING',
-      latencyMs,
-    };
-  }
-  if (res.status === 403 || res.status === 451) {
-    return {
-      ok: false,
-      provider: 'groq',
-      failureKind: 'terminal_policy',
-      reasonCode: 'GROQ_POLICY_BLOCKED',
-      latencyMs,
-    };
-  }
-  if (res.status === 408 || res.status >= 500) {
-    return {
-      ok: false,
-      provider: 'groq',
-      failureKind: 'recoverable',
-      reasonCode: `GROQ_HTTP_${res.status}`,
-      latencyMs,
-    };
-  }
-  if (!res.ok) {
-    return {
-      ok: false,
-      provider: 'groq',
-      failureKind: 'config',
-      reasonCode: `GROQ_HTTP_${res.status}`,
-      latencyMs,
-    };
-  }
+    if (res.status === 429) {
+      return {
+        ok: false,
+        provider: 'groq',
+        failureKind: 'recoverable',
+        reasonCode: 'GROQ_RATE_LIMIT',
+        retryAfterMs: parseRetryAfterMs(res.headers.get('retry-after')),
+        headersMs,
+        latencyMs: Math.max(0, clock() - started),
+      };
+    }
+    if (res.status === 401 || res.status === 404) {
+      return {
+        ok: false,
+        provider: 'groq',
+        failureKind: 'config',
+        reasonCode: res.status === 401 ? 'GROQ_AUTH_CONFIG' : 'GROQ_MODEL_MISSING',
+        headersMs,
+        latencyMs: Math.max(0, clock() - started),
+      };
+    }
+    if (res.status === 403 || res.status === 451) {
+      return {
+        ok: false,
+        provider: 'groq',
+        failureKind: 'terminal_policy',
+        reasonCode: 'GROQ_POLICY_BLOCKED',
+        headersMs,
+        latencyMs: Math.max(0, clock() - started),
+      };
+    }
+    if (res.status === 408 || res.status >= 500) {
+      return {
+        ok: false,
+        provider: 'groq',
+        failureKind: 'recoverable',
+        reasonCode: `GROQ_HTTP_${res.status}`,
+        headersMs,
+        latencyMs: Math.max(0, clock() - started),
+      };
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        provider: 'groq',
+        failureKind: 'config',
+        reasonCode: `GROQ_HTTP_${res.status}`,
+        headersMs,
+        latencyMs: Math.max(0, clock() - started),
+      };
+    }
 
-  const bodyText = await readBoundedText(res);
-  if (bodyText === null) {
-    return {
-      ok: false,
-      provider: 'groq',
-      failureKind: 'recoverable',
-      reasonCode: 'GROQ_RESPONSE_TOO_LARGE',
-      latencyMs,
-    };
-  }
+    const bodyResult = await readBoundedText(res);
+    const latencyMs = Math.max(0, clock() - started);
+    if (bodyResult === null) {
+      return {
+        ok: false,
+        provider: 'groq',
+        failureKind: 'recoverable',
+        reasonCode: 'GROQ_RESPONSE_TOO_LARGE',
+        headersMs,
+        latencyMs,
+      };
+    }
 
-  try {
-    const envelope = JSON.parse(bodyText) as {
+    const envelope = JSON.parse(bodyResult.text) as {
       error?: { message?: string };
       choices?: Array<{
         finish_reason?: string;
@@ -127,30 +123,32 @@ export async function callGroq(args: AdapterCallArgs): Promise<ProviderAttemptRe
       }>;
     };
     if (envelope.error) {
-      return {
-        ok: false,
-        provider: 'groq',
-        failureKind: 'recoverable',
-        reasonCode: 'GROQ_ENVELOPE_ERROR',
-        latencyMs,
-      };
+      return { ok: false, provider: 'groq', failureKind: 'recoverable', reasonCode: 'GROQ_ENVELOPE_ERROR', headersMs, latencyMs, bytesRead: bodyResult.bytes };
     }
     const choice = envelope.choices?.[0];
     if (!choice) {
-      return { ok: false, provider: 'groq', failureKind: 'recoverable', reasonCode: 'GROQ_EMPTY_CHOICES', latencyMs };
+      return { ok: false, provider: 'groq', failureKind: 'recoverable', reasonCode: 'GROQ_EMPTY_CHOICES', headersMs, latencyMs, bytesRead: bodyResult.bytes };
     }
     if (choice.message?.refusal || choice.finish_reason === 'content_filter') {
-      return { ok: false, provider: 'groq', failureKind: 'terminal_policy', reasonCode: 'GROQ_REFUSAL', latencyMs };
+      return { ok: false, provider: 'groq', failureKind: 'terminal_policy', reasonCode: 'GROQ_REFUSAL', headersMs, latencyMs, bytesRead: bodyResult.bytes };
     }
     if (choice.finish_reason === 'length') {
-      return { ok: false, provider: 'groq', failureKind: 'recoverable', reasonCode: 'GROQ_TRUNCATED', latencyMs };
+      return { ok: false, provider: 'groq', failureKind: 'recoverable', reasonCode: 'GROQ_TRUNCATED', headersMs, latencyMs, bytesRead: bodyResult.bytes };
     }
     const content = choice.message?.content;
     if (typeof content !== 'string' || content.trim().length === 0) {
-      return { ok: false, provider: 'groq', failureKind: 'recoverable', reasonCode: 'GROQ_EMPTY_CONTENT', latencyMs };
+      return { ok: false, provider: 'groq', failureKind: 'recoverable', reasonCode: 'GROQ_EMPTY_CONTENT', headersMs, latencyMs, bytesRead: bodyResult.bytes };
     }
-    return { ok: true, provider: 'groq', rawText: content, latencyMs };
-  } catch {
-    return { ok: false, provider: 'groq', failureKind: 'recoverable', reasonCode: 'GROQ_INVALID_JSON', latencyMs };
+    return { ok: true, provider: 'groq', rawText: content, headersMs, latencyMs, bytesRead: bodyResult.bytes };
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    return {
+      ok: false,
+      provider: 'groq',
+      failureKind: 'recoverable',
+      reasonCode: isAbort ? 'GROQ_TIMEOUT' : err instanceof SyntaxError ? 'GROQ_INVALID_JSON' : 'GROQ_NETWORK_ERROR',
+      headersMs,
+      latencyMs: Math.max(0, clock() - started),
+    };
   }
 }

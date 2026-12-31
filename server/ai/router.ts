@@ -1,6 +1,7 @@
 import {
   buildSourceSegments,
   HYBRID_SCHEMA_VERSION,
+  MAX_PROVIDER_SUGGESTIONS,
   ProviderCandidateSchema,
   ProviderGapSchema,
   ProviderStructuredOutputSchema,
@@ -9,19 +10,19 @@ import {
   type ProviderCandidate,
   type ProviderGap,
   type ProviderName,
-} from '../../shared/analysis';
-import type { ServerAiConfig } from './config';
+} from '../../shared/analysis.js';
+import type { ServerAiConfig } from './config.js';
 import {
   createInMemoryPolicy,
   MIN_ATTEMPT_REMAINING_MS,
   ORDERED_PROVIDERS,
   type ProviderAttemptResult,
   type RouterPolicy,
-} from './policy';
-import { buildUserPrompt } from './prompt';
-import { callGemini } from './providers/gemini';
-import { callGroq, type AdapterCallArgs } from './providers/groq';
-import { callOpenRouter } from './providers/openrouter';
+} from './policy.js';
+import { buildUserPrompt } from './prompt.js';
+import { callGemini } from './providers/gemini.js';
+import { callGroq, type AdapterCallArgs } from './providers/groq.js';
+import { callOpenRouter } from './providers/openrouter.js';
 
 const ADAPTERS: Record<ProviderName, (args: AdapterCallArgs) => Promise<ProviderAttemptResult>> = {
   groq: callGroq,
@@ -37,9 +38,12 @@ export interface RouterDeps {
   externalSignal?: AbortSignal;
 }
 
+const MAX_GAPS = 12;
+
 /**
- * Validate raw JSON output from a provider, retaining individually valid rows
- * while marking rejected rows as partialCoverage.
+ * Validate provider JSON output strictly at the top-level envelope (A03):
+ * - Must be an object with ONLY keys "candidates" and "gaps", both arrays.
+ * - Then recover individually valid rows while explicitly marking dropped/excess rows partial (A09).
  */
 function parseAndValidateOutput(rawText: string, maxSegmentId: number): {
   ok: boolean;
@@ -55,54 +59,65 @@ function parseAndValidateOutput(rawText: string, maxSegmentId: number): {
     return { ok: false, candidates: [], gaps: [], partial: false, reasonCode: 'MALFORMED_PROVIDER_JSON' };
   }
 
-  // Fast path: full strict parse
+  // Strict top-level envelope validation (A03)
+  if (typeof parsedJson !== 'object' || parsedJson === null || Array.isArray(parsedJson)) {
+    return { ok: false, candidates: [], gaps: [], partial: false, reasonCode: 'INVALID_ENVELOPE' };
+  }
+  const obj = parsedJson as Record<string, unknown>;
+  const keys = Object.keys(obj);
+  if (
+    keys.length !== 2 ||
+    !('candidates' in obj) ||
+    !('gaps' in obj) ||
+    !Array.isArray(obj.candidates) ||
+    !Array.isArray(obj.gaps)
+  ) {
+    return { ok: false, candidates: [], gaps: [], partial: false, reasonCode: 'INVALID_ENVELOPE' };
+  }
+
+  // Fast path: full strict schema parse
   const strict = ProviderStructuredOutputSchema.safeParse(parsedJson);
   if (strict.success) {
     const validCandidates = strict.data.candidates.filter((c) => c.segmentId <= maxSegmentId);
+    const droppedAny = validCandidates.length < strict.data.candidates.length;
+    if (droppedAny && validCandidates.length === 0 && strict.data.gaps.length === 0) {
+      return { ok: false, candidates: [], gaps: [], partial: false, reasonCode: 'EMPTY_AFTER_REJECTION' };
+    }
     return {
       ok: true,
       candidates: validCandidates,
       gaps: strict.data.gaps,
-      partial: validCandidates.length < strict.data.candidates.length,
+      partial: droppedAny,
     };
   }
 
-  // Partial recovery: validate individual rows if top-level arrays exist
-  if (typeof parsedJson !== 'object' || parsedJson === null) {
-    return { ok: false, candidates: [], gaps: [], partial: false, reasonCode: 'SCHEMA_VALIDATION_FAILED' };
-  }
-  const obj = parsedJson as { candidates?: unknown; gaps?: unknown };
-  if (!Array.isArray(obj.candidates) && !Array.isArray(obj.gaps)) {
-    return { ok: false, candidates: [], gaps: [], partial: false, reasonCode: 'SCHEMA_VALIDATION_FAILED' };
-  }
-
+  // Partial recovery strictly inside a valid top-level envelope (A03 & A09)
   const keptCandidates: ProviderCandidate[] = [];
   const keptGaps: ProviderGap[] = [];
   let dropped = false;
 
-  if (Array.isArray(obj.candidates)) {
-    for (const row of obj.candidates.slice(0, 32)) {
-      const r = ProviderCandidateSchema.safeParse(row);
-      if (r.success && r.data.segmentId <= maxSegmentId) {
-        keptCandidates.push(r.data);
-      } else {
-        dropped = true;
-      }
+  if (obj.candidates.length > MAX_PROVIDER_SUGGESTIONS) dropped = true;
+  if (obj.gaps.length > MAX_GAPS) dropped = true;
+
+  for (const row of obj.candidates.slice(0, MAX_PROVIDER_SUGGESTIONS)) {
+    const r = ProviderCandidateSchema.safeParse(row);
+    if (r.success && r.data.segmentId <= maxSegmentId) {
+      keptCandidates.push(r.data);
+    } else {
+      dropped = true;
     }
   }
-  if (Array.isArray(obj.gaps)) {
-    for (const row of obj.gaps.slice(0, 12)) {
-      const g = ProviderGapSchema.safeParse(row);
-      if (g.success) {
-        keptGaps.push(g.data);
-      } else {
-        dropped = true;
-      }
+  for (const row of obj.gaps.slice(0, MAX_GAPS)) {
+    const g = ProviderGapSchema.safeParse(row);
+    if (g.success) {
+      keptGaps.push(g.data);
+    } else {
+      dropped = true;
     }
   }
 
   if (keptCandidates.length === 0 && keptGaps.length === 0 && dropped) {
-    return { ok: false, candidates: [], gaps: [], partial: false, reasonCode: 'ALL_ROWS_INVALID' };
+    return { ok: false, candidates: [], gaps: [], partial: false, reasonCode: 'EMPTY_AFTER_REJECTION' };
   }
 
   return {
@@ -115,8 +130,6 @@ function parseAndValidateOutput(rawText: string, maxSegmentId: number): {
 
 /**
  * Strict ordered fallback router: Groq -> Gemini -> OpenRouter.
- * Never runs parallel vendor races, never retries the same provider,
- * and stops immediately on refusal/moderation/policy blocks.
  */
 export async function routeHybridAnalysis(
   payload: AnalyzeRequestPayload,
@@ -203,14 +216,17 @@ export async function routeHybridAnalysis(
       deps.externalSignal?.removeEventListener('abort', onExternalAbort);
     }
 
+    // Check if the caller cancelled while this attempt was running.
+    if (deps.externalSignal?.aborted) {
+      diagnostics.push('CLIENT_ABORTED');
+      break;
+    }
+
     if (!result.ok) {
       if (result.reasonCode) diagnostics.push(result.reasonCode);
-
       if (result.reasonCode?.includes('RATE_LIMIT')) {
         policy.recordCooldown(providerName, clock(), result.retryAfterMs);
       }
-
-      // Terminal policy stop: NEVER reroute around a refusal, moderation, or blocked region.
       if (result.failureKind === 'terminal_policy') {
         return {
           requestId: payload.requestId,
@@ -223,8 +239,6 @@ export async function routeHybridAnalysis(
           partialCoverage: false,
         };
       }
-
-      // Recoverable or config-specific error -> proceed to the next provider in order.
       continue;
     }
 
