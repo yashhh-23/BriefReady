@@ -155,7 +155,8 @@ CI runs: `npm ci`, lint, typecheck, typecheck:server, test, build, then Playwrig
 - Automatic rules target short English general-project and website requests; mixed-language or complex prose discloses limited coverage and remains fully taggable manually.
 - Drafts live only in the current tab (no server or `localStorage` persistence).
 - AI quota and cooldown state is per serverless instance (see above).
-- A date earlier than today raises a nonblocking `PAST_DATE` warning; it never blocks a historical brief.
+- A date earlier than today raises a nonblocking `PAST_DATE` warning; it never blocks a historical brief. The warning appears in the source pane only; the brief and copied text carry no marker.
+- Conflict questions (an item both included and excluded) are generated at export time, so they cannot be edited, hidden or reordered; resolve the conflicting rows instead.
 - Source edits trigger a full re-check (all approvals reset to `pending`).
 
 Planned **Round 3** upgrades built on the Round 2 baselines:

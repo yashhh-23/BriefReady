@@ -79,10 +79,12 @@ export function isGroundedInRefs(value: string, source: string, refs: readonly S
   });
 }
 
-/** Plural and simple inflection tolerance ("photos" vs "photo", "pages" vs "page"); never prefix-only matches on short words. */
+/** Plural and simple inflection tolerance ("photos" vs "photo", "pages" vs "page"); never prefix-only matches; stems under 3 letters are kept whole. */
 function sharesStem(a: string, b: string): boolean {
-  if (a.length < 4 || b.length < 4) return false;
-  const stem = (w: string) => w.replace(/(ing|es|s|ed)$/, '');
+  const stem = (w: string) => {
+    const stripped = w.replace(/(ing|es|s|ed)$/, '');
+    return stripped.length >= 3 ? stripped : w;
+  };
   const sa = stem(a);
   const sb = stem(b);
   return sa.length >= 3 && sa === sb;

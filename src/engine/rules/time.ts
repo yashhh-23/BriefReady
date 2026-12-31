@@ -60,6 +60,12 @@ const UNPARSEABLE_MONEY_RE = new RegExp(
   'gi',
 );
 
+// Number-first amount with a scale word the strict patterns cannot read (e.g. "1.5 billion INR").
+const UNPARSEABLE_SUFFIX_MONEY_RE = new RegExp(
+  String.raw`${AMOUNT_START}\d[\d,.]*\s*(?:billion|bn|trillion|tn)\s*(?:${CURRENCY_CODE})(?![A-Za-z0-9])`,
+  'gi',
+);
+
 // Connector between two amounts of a range: hyphen, en/em dash, "to", "and" (thin spaces count as \s).
 const RANGE_CONNECTOR_RE = new RegExp(String.raw`^\s*(?:[${DASHES}]|to|and)\s*`, 'i');
 const BARE_AMOUNT_RE = new RegExp(String.raw`^(${NUM_PATTERN})${AMOUNT_END}`, 'i');
@@ -143,13 +149,15 @@ export function findMoneyPhrases(text: string): MoneyPhrase[] {
   }
 
   // Anything money-like that the strict patterns skipped must be clarified, never silently shortened.
-  UNPARSEABLE_MONEY_RE.lastIndex = 0;
-  let um: RegExpExecArray | null;
-  while ((um = UNPARSEABLE_MONEY_RE.exec(text)) !== null) {
-    const s = um.index;
-    const e = s + um[0].length;
-    if (phrases.some((p) => s < p.end && e > p.start)) continue;
-    phrases.push({ start: s, end: e, text: um[0].trim().replace(/[.,;:]+$/, ''), parseable: false });
+  for (const re of [UNPARSEABLE_MONEY_RE, UNPARSEABLE_SUFFIX_MONEY_RE]) {
+    re.lastIndex = 0;
+    let um: RegExpExecArray | null;
+    while ((um = re.exec(text)) !== null) {
+      const s = um.index;
+      const e = s + um[0].length;
+      if (phrases.some((p) => s < p.end && e > p.start)) continue;
+      phrases.push({ start: s, end: e, text: um[0].trim().replace(/[.,;:]+$/, ''), parseable: false });
+    }
   }
   return phrases.sort((a, b) => a.start - b.start);
 }
@@ -559,6 +567,9 @@ function classifyAmount(
   phraseText: string,
 ): 'budget' | 'item_price' | 'historic' | 'unrelated' {
   const before = clauseText.slice(0, phraseStart);
+  // Wording since the last comma or semicolon describes this amount; past-tense cues there beat a clause-wide budget word.
+  const localBefore = before.slice(Math.max(before.lastIndexOf(','), before.lastIndexOf(';')) + 1);
+  if (HISTORIC_RE.test(localBefore) && !BUDGET_WORD_RE.test(localBefore)) return 'historic';
   const hasBudgetWord = BUDGET_WORD_RE.test(clauseText);
   if (hasBudgetWord && !/\b(?:last\s+(?:year|month)|previously)\b/i.test(clauseText)) return 'budget';
   const after = clauseText.slice(phraseEnd);

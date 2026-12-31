@@ -381,3 +381,33 @@ describe('P0-4: keeping the original words does not bypass evidence checks', () 
     }
   });
 });
+
+describe('Review follow-ups: amount net, local budget context, short plurals', () => {
+  it('asks about number-first amounts with unsupported scale words instead of dropping them', () => {
+    const r = runBrief('Build a website. Budget is 1.5 billion INR.');
+    expect(r.sec['Confirmed details'] ?? '').not.toContain('1.5');
+    expect(r.questions).toContain('1.5 billion INR');
+  });
+
+  it('keeps a past price from competing with the budget in one clause', () => {
+    const r = runBrief('Build a website. Budget is ₹30,000 for the website, previous site cost ₹10,000.');
+    expect(r.brief.match(/Budget:/g)?.length ?? 0).toBe(1);
+    expect(r.brief).toContain('₹30,000');
+    expect(r.questions).not.toContain('₹10,000');
+  });
+
+  it('control: a plain budget clause is unchanged', () => {
+    const r = runBrief('Build a website. Budget is ₹30,000.');
+    expect(r.brief).toContain('₹30,000');
+  });
+
+  it('accepts short-word plural edits as grounded', () => {
+    let state = analyzeToState('We need a map and a site. Launch by 1 March 2099.');
+    const map = rows(state).find((d) => /map/i.test(d.finding.topic.subject));
+    if (!map) throw new Error('no map row');
+    state = reviewReducer(state, { type: 'EDIT_VALUE', sessionId: state.sessionId, decisionId: map.id, value: 'maps' });
+    expect(state.byId[map.id]?.unsupportedEdit).toBe(false);
+    state = reviewReducer(state, { type: 'EDIT_VALUE', sessionId: state.sessionId, decisionId: map.id, value: 'maps with live traffic' });
+    expect(state.byId[map.id]?.unsupportedEdit).toBe(true);
+  });
+});
