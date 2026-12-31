@@ -13,7 +13,7 @@ import { detectMissingGaps } from './gaps';
 import { groupCandidates } from './group';
 import { extractOwnershipCandidates } from './rules/ownership';
 import { splitIntoClauses } from './rules/polarity';
-import { extractScopeCandidates } from './rules/scope';
+import { extractScopeCandidates, findPossessionSpans } from './rules/scope';
 import { detectPastDates, extractTimeAndCostCandidates } from './rules/time';
 import { segmentSource } from './segment';
 import { tokenizeSentence } from './tokenize';
@@ -74,6 +74,53 @@ function resolveDeferredPronoun(candidates: CandidateFinding[], previousSubjects
   }
 }
 
+const BUILD_ONE_RE = /\b(?:build|make|create|design|get|need|want|develop)\s+(?:us\s+|me\s+)?(?:a\s+new\s+)?one(?=\s*(?:[.,;!?]|$|for\b|please\b|too\b|anyway\b))/i;
+
+/**
+ * F3: "We don't have a website. Please build one." Resolve "one" against the single object the client said
+ * they lack; with zero or several candidates, ask instead of guessing.
+ */
+function resolveBuildOne(
+  clauseText: string,
+  clauseStart: number,
+  absentObjects: string[],
+  revision: number,
+): CandidateFinding | null {
+  const m = BUILD_ONE_RE.exec(clauseText);
+  if (!m) return null;
+  const start = clauseStart + m.index;
+  const end = start + m[0].length;
+  const refs: CandidateFinding['refs'] = [{ revision, start, end }];
+  const objects = [...new Set(absentObjects)];
+  if (objects.length === 1) {
+    const object = objects[0]!;
+    const subject = /(?:site|page)$/.test(object) ? 'site' : object;
+    return {
+      topic: { field: 'deliverable', subject, phase: 'launch' },
+      kind: 'confirmed',
+      scope: 'included',
+      value: object,
+      reason: `"one" refers to the ${object} the client said they do not have.`,
+      reasonCode: 'DELIVERABLE_MATCH',
+      explanation: `"${m[0]}" asks for the ${object} mentioned just before.`,
+      refs,
+      category: 'scope',
+      sourceOrder: start,
+    };
+  }
+  return {
+    topic: { field: 'deliverable', subject: 'unresolved_one', phase: 'launch' },
+    kind: 'unclear',
+    value: m[0],
+    reason: '"one" does not clearly refer to a single item, so the deliverable is not assumed.',
+    reasonCode: 'AMBIGUOUS_REFERENCE',
+    refs,
+    category: 'scope',
+    questionTemplate: `What should be built? You wrote: "${m[0]}"`,
+    sourceOrder: start,
+  };
+}
+
 /**
  * Pure pass 1–3 collector separated from finalisation so local and hybrid
  * candidate sets can share grouping, classification, and gap detection.
@@ -107,6 +154,7 @@ export function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): Coll
   let truncatedMatches = false;
 
   let previousSentenceSubjects: string[] = [];
+  let absentObjects: string[] = [];
 
   for (let i = 0; i < sentences.length; i++) {
     const seg = sentences[i]!;
@@ -135,7 +183,15 @@ export function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): Coll
     resolveDeferredPronoun(polarityResult.candidates, previousSentenceSubjects);
     allCandidates.push(...polarityResult.candidates);
 
+    const sentenceAbsent: string[] = [];
     for (const clause of polarityResult.clauses) {
+      for (const p of findPossessionSpans(clause.text, clause.start)) {
+        if (p.absent) sentenceAbsent.push(p.object);
+      }
+      if (clause.polarity === 'included' && !clause.uncertain && !clause.conditional && !clause.inquiry) {
+        const one = resolveBuildOne(clause.text, clause.start, absentObjects, revision);
+        if (one) allCandidates.push(one);
+      }
       const scopeRes = extractScopeCandidates(clause, profile, revision, false);
       if (scopeRes.isSinglePage) isSinglePage = true;
       if (scopeRes.isSiteRequest) isSiteRequest = true;
@@ -156,6 +212,7 @@ export function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): Coll
       }
     }
 
+    absentObjects = sentenceAbsent;
     previousSentenceSubjects = featureSubjectsOf(allCandidates.slice(beforeCount));
 
     if (allCandidates.length === beforeCount) {

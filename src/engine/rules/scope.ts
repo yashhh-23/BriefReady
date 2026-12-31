@@ -1,6 +1,6 @@
 import { normalizeToken } from '../../domain/evidence';
 import type { CandidateFinding, ReviewProfile, Token } from '../../domain/types';
-import type { Clause } from './polarity';
+import { isNegatedPossession, type Clause } from './polarity';
 import { findAssetObjectSpans } from './ownership';
 import { getCompiledProfileSets } from './profileCache';
 
@@ -23,6 +23,37 @@ function parseNum(tok: Token): number | null {
   if (/^\d+$/.test(tok.raw)) return Number.parseInt(tok.raw, 10);
   const w = NUMBER_WORDS[tok.norm];
   return w !== undefined ? w : null;
+}
+
+const POSSESSION_OBJECT_RE =
+  /\b(?:we|i)\s+(?:(?:do\s*n['\u2019]?t|do\s+not|don['\u2019]t|dont|never)\s+(?:currently\s+|yet\s+)?(?:have|own|got)|(?:already\s+)?(?:have|own|got|['\u2019]ve(?:\s+got)?)(?:\s+already)?|have\s+no)\s+(?:an?\s+|the\s+|our\s+|my\s+|any\s+|existing\s+|current\s+|proper\s+)*(one[- ]page\s+(?:web)?site|single[- ]page\s+(?:web)?site|landing\s+page|portfolio\s+site|website|site|brochure|poster|flyer)\b/gi;
+
+export interface PossessionSpan {
+  start: number;
+  end: number;
+  /** Deliverable the client has or lacks ("website"). */
+  object: string;
+  /** True for "we don't have a website"; false for "we already have a website". */
+  absent: boolean;
+}
+
+/**
+ * Current-state statements about a deliverable ("We already have a website", "We don't have a website").
+ * They explain the situation and are never a request for, or exclusion of, that deliverable (F3).
+ */
+export function findPossessionSpans(text: string, offset: number): PossessionSpan[] {
+  const out: PossessionSpan[] = [];
+  POSSESSION_OBJECT_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = POSSESSION_OBJECT_RE.exec(text)) !== null) {
+    out.push({
+      start: offset + m.index,
+      end: offset + m.index + m[0].length,
+      object: normalizeToken(m[1]!).replace(/\s+/g, ' '),
+      absent: isNegatedPossession(m[0]),
+    });
+  }
+  return out;
 }
 
 /**
@@ -273,6 +304,7 @@ export function extractScopeCandidates(
   // are dependencies, not work to create, so they never become deliverables (P1-2).
   const assetObjectSpans = findAssetObjectSpans(clause.text, clause.start, profile.dictionaries);
   const usedDeliverableRanges: Array<{ start: number; end: number }> = [];
+  const possessionSpans = findPossessionSpans(clause.text, clause.start);
   for (const pat of deliverablePatterns) {
     pat.re.lastIndex = 0;
     let m: RegExpExecArray | null;
@@ -281,6 +313,8 @@ export function extractScopeCandidates(
       const end = start + m[0].length;
       if (overlapsAny(start, end, usedDeliverableRanges)) continue;
       if (pat.nonSite && overlapsAny(start, end, assetObjectSpans)) continue;
+      // "We already have a website": existing state, not a requested deliverable (F3).
+      if (overlapsAny(start, end, possessionSpans)) continue;
       // Avoid emitting "site" deliverable inside a page_count phrase like "Build a site with 3 to 5 pages" only if overlapping count
       if (matchedQuantitySpan && start >= matchedQuantitySpan.start && end <= matchedQuantitySpan.end) continue;
       // Avoid emitting "logo" twice when "one SVG logo" matched
