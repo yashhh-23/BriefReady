@@ -54,6 +54,39 @@ function subClauseAround(source: string, clause: { start: number; end: number },
   );
 }
 
+const PHASE_BOUNDARY_RUN_RE = new RegExp(`(?:${PHASE_BOUNDARY_RE.source})(?:\\s*(?:${PHASE_BOUNDARY_RE.source}))*`, 'gi');
+const CUE_FILLER_RE =
+  /\b(?:is|are|will|be|to|come|comes|for|in|a|the|just|only|so|it|its|that|this|can|wait|waits|please|but|and|then)\b|[^\p{L}\p{N}\s]/giu;
+const CLAUSE_MARKER_RE = /\b(?:will|would|shall|should|can|may|to|we|i|they|you|it|he|she|is|are|be|has|have|need|needs|want|wants|plan|plans)\b/i;
+
+/**
+ * True when wording after the quote's own sub-clause defers it: a cue-only fragment ("Payments, later.",
+ * "Add a blog: phase two.", "Add a blog, but later.") or a cue ending a bare coordinated list
+ * ("Build the blog and payments later."). A fragment with its own verb ("and will review feedback later") is a
+ * separate statement and does not count.
+ */
+function trailingDeferral(source: string, clause: { end: number }, span: Span): boolean {
+  const after = source.slice(span.end, clause.end);
+  const first = after.search(new RegExp(PHASE_BOUNDARY_RE.source, 'i'));
+  if (first < 0) return false;
+  const rest = after.slice(first);
+  const matches = [...rest.matchAll(PHASE_BOUNDARY_RUN_RE)];
+  for (let i = 0; i < matches.length; i++) {
+    const m = matches[i]!;
+    const start = m.index + m[0].length;
+    const end = i + 1 < matches.length ? matches[i + 1]!.index : rest.length;
+    const fragment = normalizeToken(rest.slice(start, end));
+    const plainJoin = /^(?:and|then)$/i.test(m[0].trim());
+    if (PHASE_WORDING_RE.test(fragment)) {
+      const cueOnly = fragment.replace(new RegExp(PHASE_WORDING_RE.source, 'gi'), ' ').replace(CUE_FILLER_RE, ' ').trim() === '';
+      if (cueOnly || (plainJoin && !CLAUSE_MARKER_RE.test(fragment))) return true;
+      return false;
+    }
+    if (!plainJoin || CLAUSE_MARKER_RE.test(fragment)) return false;
+  }
+  return false;
+}
+
 /**
  * Anchor provider quotes strictly inside their declared segment (shared/quoteMatch: exact first, then the allowed
  * normalization with an offset map back to the original text).
@@ -130,7 +163,8 @@ export function anchorProviderCandidates(
     const quoteSubClause = subClauseAround(source, clause, span);
 
     // The reverse also holds: wording that places the item later or in another phase can never become a launch claim.
-    const phaseConflict = candidate.phase === 'launch' && PHASE_WORDING_RE.test(quoteSubClause);
+    const phaseConflict = candidate.phase === 'launch' &&
+      (PHASE_WORDING_RE.test(quoteSubClause) || trailingDeferral(source, clause, span));
     if (phaseConflict) {
       rejected.push({ candidate, reasonCode: 'PHASE_CONFLICT' });
       continue;

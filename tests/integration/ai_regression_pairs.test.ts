@@ -158,6 +158,33 @@ describe('AI claim regression pairs (quote support, value support, polarity, pha
     expect(later.rejected[0]?.reasonCode).toBe('PHASE_CONFLICT');
   });
 
+  it('rejects a launch claim whose deferral cue trails after a boundary', () => {
+    const cases: Array<[string, string]> = [
+      ['Payments, later.', 'Payments'],
+      ['Add a blog: phase two.', 'a blog'],
+      ['Add a blog, but later.', 'a blog'],
+      ['Build the blog and payments later.', 'the blog'],
+      ['Build the blog and payments later.', 'payments'],
+      ['Add a blog; phase-two.', 'a blog'],
+    ];
+    for (const [source, quote] of cases) {
+      const r = anchorProviderCandidates(source, 1, [{ ...base, field: 'feature', subject: 'blog', value: quote, quote }]);
+      expect(r.anchored, source).toHaveLength(0);
+      expect(r.rejected[0]?.reasonCode, source).toBe('PHASE_CONFLICT');
+    }
+  });
+
+  it('keeps launch anchoring when the trailing cue belongs to a separate statement', () => {
+    for (const [source, quote] of [
+      ['We want a blog now and will review feedback later.', 'a blog'],
+      ['Launch with a menu, and a blog later.', 'a menu'],
+      ['We need a blog, and we will revisit pricing later.', 'a blog'],
+    ] as const) {
+      const r = anchorProviderCandidates(source, 1, [{ ...base, field: 'feature', subject: 'x', value: quote, quote }]);
+      expect(r.anchored, source).toHaveLength(1);
+    }
+  });
+
   it('accepts hyphenated phase-two wording for a phase_two claim', () => {
     for (const source of ['Phase-two: payments.', 'Phase 2: payments.', 'Phase-2: payments.']) {
       const { anchored } = anchorProviderCandidates(source, 1, [

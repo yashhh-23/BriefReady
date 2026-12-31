@@ -209,6 +209,11 @@ Unfamiliar requirement coverage and manual follow-up (FEAT-002); combined relate
 - `fallbackUsed` (server log and client metric) is true only when another provider was actually attempted first. The router records `<PROVIDER>_ATTEMPTED` diagnostics; an unconfigured or cooling-down Groq is no longer counted as a fallback.
 - Golden fixtures: unchanged.
 
+### Review fixes (Round 2, v2)
+- Closed the phase deferral gap left by the sub-clause narrowing. A launch claim is now rejected as `PHASE_CONFLICT` when the deferral cue sits in a cue-only fragment after a boundary ("Payments, later.", "Add a blog: phase two.", "Add a blog, but later.") or ends a bare coordinated list ("Build the blog and payments later."). A fragment with its own verb ("and will review feedback later", ", and we will revisit pricing later") is a separate statement, so "We want a blog now and will review feedback later." still anchors. Rejection was chosen over an `unclear` downgrade because the anchorer has no such outcome; a rejected claim is simply not staged and the local engine still sees the text.
+- Tests in `ai_regression_pairs.test.ts` cover the trailing and coordinated cases and fail if `anchor.ts` is reverted.
+- Not changed: a response from an older server without `*_ATTEMPTED` diagnostics reports `fallbackUsed: false`. This only affects mixed-version deploys and the metric is diagnostic, so no compatibility shim was added.
+
 ### Deferred and why
 - 5/4/3 s provider budgets with 13 s server and 15 s client deadlines, and 800/1,400/2,000 output-token experiments: they need real provider latency and truncation data and the sandbox has none. Current 4/4/3 s, 12 s, 14 s and 2,400 tokens stay.
 - Side-by-side resolver for competing values: the combined question and the pair-dispute flow cover the need; a visual resolver would be a new UI surface without evidence it is needed.
