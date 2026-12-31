@@ -11,7 +11,15 @@ export function QuestionsEditor() {
     setShowAll(false);
   }, [state.sessionId, state.revision]);
 
-  const questions = deriveQuestions(state);
+  const seenQuestionText = new Set<string>();
+  const questions = deriveQuestions(state).filter((q) => {
+    const key = q.text.trim().toLowerCase();
+    // Always keep rows the user just cleared while editing; deduplicate identical non-empty conflict prompts.
+    if (key.length === 0) return true;
+    if (seenQuestionText.has(key)) return false;
+    seenQuestionText.add(key);
+    return true;
+  });
   const hiddenQuestions = selectDecisionsInOrder(state).filter(
     (d) =>
       d.review !== 'dismissed' &&
