@@ -435,7 +435,9 @@ export function splitIntoClauses(
       }
       if (subject === 'optional_item' && clauseNorm.includes('later')) {
         subject = 'future_phase_item';
-        displaySubject = 'future phase item';
+        // P2-1: never present the placeholder as if the client wrote it. Quote their words; analyze.ts
+        // may later resolve "it" when exactly one preceding feature is plausible.
+        displaySubject = clauseText;
       }
 
       const isCostInquiry = costInquiry && !hasKnownFeature;

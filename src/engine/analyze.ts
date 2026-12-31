@@ -14,7 +14,7 @@ import { groupCandidates } from './group';
 import { extractOwnershipCandidates } from './rules/ownership';
 import { splitIntoClauses } from './rules/polarity';
 import { extractScopeCandidates } from './rules/scope';
-import { extractTimeAndCostCandidates } from './rules/time';
+import { detectPastDates, extractTimeAndCostCandidates } from './rules/time';
 import { segmentSource } from './segment';
 import { tokenizeSentence } from './tokenize';
 
@@ -26,6 +26,8 @@ export interface AnalyzeOptions {
   profile: ReviewProfile;
   segmenter: SegmenterAdapter;
   nextId?: () => string;
+  /** Reference date for the nonblocking past-date warning. Injectable so tests are deterministic. */
+  today?: Date;
 }
 
 export interface CollectedAnalysis {
@@ -45,6 +47,31 @@ export interface CollectedAnalysis {
   sourceLengthCodePoints: number;
   sourceLengthUtf16: number;
   segmenterKind: 'intl' | 'fallback';
+}
+
+const DEFERRED_PRONOUN_RE = /\b(?:it|this|that|them)\b/i;
+
+function featureSubjectsOf(candidates: CandidateFinding[]): string[] {
+  const subjects = new Set<string>();
+  for (const c of candidates) {
+    if (c.topic.field === 'feature' || c.topic.field === 'exclusion') subjects.add(c.topic.subject);
+  }
+  return [...subjects];
+}
+
+/**
+ * P2-1: "Maybe add it later." names no feature. Resolve "it" only when exactly one feature was
+ * mentioned in the preceding sentence; otherwise the question keeps quoting the client's own words.
+ */
+function resolveDeferredPronoun(candidates: CandidateFinding[], previousSubjects: string[]): void {
+  if (previousSubjects.length !== 1) return;
+  const subject = previousSubjects[0]!;
+  for (const c of candidates) {
+    if (c.topic.subject !== 'future_phase_item' || c.kind !== 'unclear') continue;
+    if (!DEFERRED_PRONOUN_RE.test(c.value ?? '')) continue;
+    c.topic = { ...c.topic, subject };
+    c.questionTemplate = `Should "${subject}" be planned for phase two or left out of scope? You wrote: "${c.value}"`;
+  }
 }
 
 /**
@@ -79,6 +106,8 @@ export function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): Coll
   let hasSpeakerLabels = false;
   let truncatedMatches = false;
 
+  let previousSentenceSubjects: string[] = [];
+
   for (let i = 0; i < sentences.length; i++) {
     const seg = sentences[i]!;
     const tokens = tokenizeSentence(seg, i);
@@ -103,6 +132,7 @@ export function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): Coll
     if (polarityResult.hasSpeakerLabel) hasSpeakerLabels = true;
 
     const beforeCount = allCandidates.length;
+    resolveDeferredPronoun(polarityResult.candidates, previousSentenceSubjects);
     allCandidates.push(...polarityResult.candidates);
 
     for (const clause of polarityResult.clauses) {
@@ -126,6 +156,8 @@ export function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): Coll
       }
     }
 
+    previousSentenceSubjects = featureSubjectsOf(allCandidates.slice(beforeCount));
+
     if (allCandidates.length === beforeCount) {
       unclassified.push({
         span: { revision, start: seg.start, end: seg.end },
@@ -135,6 +167,8 @@ export function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): Coll
 
     if (truncatedMatches) break;
   }
+
+  diagnostics.push(...detectPastDates(allCandidates, source, options.today ?? new Date(), revision));
 
   if (truncatedMatches) {
     diagnostics.push({

@@ -34,3 +34,14 @@
 - Server-side AI requires configuring `GROQ_API_KEY`, `GEMINI_API_KEY`, and/or `OPENROUTER_API_KEY` (plus `OPENROUTER_MODEL`) in Vercel environment variables; without keys, the endpoint returns `unconfigured` and the app continues locally.
 - Drafts live only in the current tab (no database or `localStorage` persistence).
 - Per-instance in-memory daily cap is defense-in-depth alongside Vercel edge WAF rate limiting.
+
+## Round 2 QA fixes
+
+- **P0 (commit 40f590b):** whole monetary phrases (lakh/crore/k/m, ranges) parsed before atomic numbers; exclusions classified per clause (`out of scope`, `excluded`, `except`, trailing `no X`); edits, splits, merges, and AI values must be grounded in the source token by token or are withheld from bulk confirm and export.
+- **P1 (commit b6b9ce0):** inquiries and optional items stay unresolved; existing or client-supplied assets are dependencies, not deliverables; unrelated amounts are not budgets; ranges are one fact; AI suggestions reconcile with existing rows by canonical subject and phase; exclusion claims need negative evidence; cross-field conflicts are caught before export; phase is kept in every output; `3-5 pages` is parsed; relative timing is kept as evidence; the partial-coverage warning shows beside active suggestions.
+- **P2-1:** a deferred "it" (`Maybe add it later.`) resolves to the feature only when exactly one feature appears in the preceding sentence. Otherwise the question quotes the client's words instead of "future phase item".
+- **P2-2:** several unresolved dates for one milestone yield one question listing every date and inviting another answer (`src/outputs/questions.ts`).
+- **P2-3:** a valid absolute date before today raises a nonblocking `PAST_DATE` warning (`detectPastDates` in `src/engine/rules/time.ts`). `analyzeRequest` takes an injectable `today`.
+- **P2-4:** README and docs rewritten for local-only vs AI-assisted modes, env var names, provider order, `vercel dev`, and current test commands and counts.
+- **P2-5:** documented that `server/ai/policy.ts` quotas and cooldowns are per instance and in memory. No shared store was added.
+- Latency logging was not added.

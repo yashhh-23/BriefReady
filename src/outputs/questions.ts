@@ -52,12 +52,50 @@ export function getQuestionText(decision: Decision): string {
   return `Could you clarify the ${subject.replace(/_/g, ' ')}?`;
 }
 
+function stripMilestoneLabel(value: string): string {
+  return value.replace(/^[A-Za-z_ ]+:\s*/, '').replace(/\s*\((?:launch|phase_two)\)\s*$/i, '');
+}
+
+/**
+ * P2-2: several unresolved dates for the same milestone become one question that lists every date
+ * and invites a different answer. Questions the reviewer already rewrote stay separate.
+ */
+function mergeCompetingDateQuestions(decisions: Decision[]): Array<{ lead: Decision; text: string }> {
+  const groups = new Map<string, Decision[]>();
+  for (const d of decisions) {
+    const f = d.finding;
+    if (f.kind !== 'unclear' || f.topic.field !== 'date' || d.questionOverride !== undefined) continue;
+    const key = `${f.topic.subject}|${f.topic.phase}`;
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  }
+  const merged = new Map<string, string>();
+  const dropped = new Set<string>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const lead = group[0]!;
+    const values = [
+      ...new Set(
+        group.map((d) => (d.finding.kind === 'unclear' ? stripMilestoneLabel(d.finding.value ?? '') : '')).filter(Boolean),
+      ),
+    ];
+    if (values.length < 2) continue;
+    const quoted = values.map((v) => `"${v}"`);
+    const list = `${quoted.slice(0, -1).join(', ')} or ${quoted[quoted.length - 1]}`;
+    const subject = lead.finding.topic.subject.replace(/_/g, ' ');
+    merged.set(lead.id, `Which date applies to ${subject}: ${list}? Please give the exact date if it is a different one.`);
+    for (const d of group.slice(1)) dropped.add(d.id);
+  }
+  return decisions
+    .filter((d) => !dropped.has(d.id))
+    .map((d) => ({ lead: d, text: merged.get(d.id) ?? getQuestionText(d) }));
+}
+
 export function deriveQuestions(state: ReviewState): DerivedQuestion[] {
   if (state.analyzedSource === null) return [];
-  return selectQuestionDecisions(state).map((d) => ({
-    decisionId: d.id,
-    category: d.category,
-    text: getQuestionText(d),
-    hidden: Boolean(d.questionHidden),
+  return mergeCompetingDateQuestions(selectQuestionDecisions(state)).map(({ lead, text }) => ({
+    decisionId: lead.id,
+    category: lead.category,
+    text,
+    hidden: Boolean(lead.questionHidden),
   }));
 }

@@ -1,5 +1,5 @@
 import { isValidCalendarDate, normalizeToken } from '../../domain/evidence';
-import type { CandidateFinding, ReviewProfile } from '../../domain/types';
+import type { CandidateFinding, Diagnostic, ReviewProfile } from '../../domain/types';
 import type { Clause } from './polarity';
 import { getCompiledProfileSets } from './profileCache';
 
@@ -155,6 +155,51 @@ export function findMoneyPhrases(text: string): MoneyPhrase[] {
 }
 
 const FESTIVAL_TERMS = ['diwali', 'christmas', 'easter', 'eid', 'holi', 'new year', 'black friday'];
+
+/**
+ * P2-3: nonblocking warning for valid absolute dates earlier than `today` (calendar day, local time).
+ * Historical briefs stay allowed: the date is never rejected or rewritten.
+ */
+export function detectPastDates(
+  candidates: CandidateFinding[],
+  source: string,
+  today: Date,
+  revision: number,
+): Diagnostic[] {
+  const todayKey = today.getFullYear() * 10_000 + (today.getMonth() + 1) * 100 + today.getDate();
+  const out: Diagnostic[] = [];
+  for (const c of candidates) {
+    if (c.topic.field !== 'date' || c.reasonCode !== 'VALID_ABSOLUTE_DATE') continue;
+    const ref = c.refs[0];
+    if (!ref) continue;
+    const text = source.slice(ref.start, ref.end);
+    let year = 0;
+    let month = 0;
+    let day = 0;
+    FULL_DATE_RE.lastIndex = 0;
+    const full = FULL_DATE_RE.exec(text);
+    if (full) {
+      day = Number.parseInt(full[1]!, 10);
+      month = MONTHS[full[2]!.toLowerCase()] ?? 0;
+      year = Number.parseInt(full[3]!, 10);
+    } else {
+      ISO_DATE_RE.lastIndex = 0;
+      const iso = ISO_DATE_RE.exec(text);
+      if (!iso) continue;
+      year = Number.parseInt(iso[1]!, 10);
+      month = Number.parseInt(iso[2]!, 10);
+      day = Number.parseInt(iso[3]!, 10);
+    }
+    if (!month || year * 10_000 + month * 100 + day >= todayKey) continue;
+    out.push({
+      code: 'PAST_DATE',
+      severity: 'warning',
+      message: `"${text}" is in the past. Check that the date is intended. This is a warning only and does not block the brief.`,
+      span: { revision, start: ref.start, end: ref.end },
+    });
+  }
+  return out;
+}
 
 /**
  * Extract absolute dates (strict calendar validation), ambiguous numeric dates,

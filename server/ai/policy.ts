@@ -43,6 +43,16 @@ export interface RouterPolicy {
   consumeBudget(nowMs: number): boolean;
 }
 
+/**
+ * KNOWN LIMITATION (P2-5): this policy keeps the daily request counter and provider cooldowns in
+ * process memory only. On Vercel (or any multi-instance or serverless host) each function instance
+ * has its own counters, they reset on cold start, and they are not shared across regions. The
+ * effective cap is therefore up to `dailyCap` per warm instance, and a cooldown recorded by one
+ * instance is invisible to the others. Treat this as defense in depth, not as a quota guarantee.
+ * Enforce real rate limits and spend caps at the edge (Vercel WAF / rate limiting) and with
+ * provider-side quotas. A shared store (for example Redis or Vercel KV) would be needed for exact
+ * global limits; none is implemented here.
+ */
 export function createInMemoryPolicy(dailyCap = 200): RouterPolicy {
   const cooldownUntil = new Map<ProviderName, number>();
   let dayKey = '';
