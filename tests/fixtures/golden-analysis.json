@@ -264,7 +264,8 @@
       "phase": "launch"
      },
      "reason": "A menu was requested, but no owner was named to supply the menu items and prices.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the menu and prices?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -282,7 +283,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -393,7 +395,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -411,8 +414,8 @@
      "d-1-2"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -541,7 +544,8 @@
       "phase": "delivery"
      },
      "reason": "No delivery date or milestone timing was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the final deliverable be ready?"
     },
     "review": "pending",
     "sourceOrder": 100002,
@@ -559,7 +563,8 @@
       "phase": "delivery"
      },
      "reason": "No approval or acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving the final work?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -588,8 +593,8 @@
      "d-1-5"
     ],
     "category": "acceptance",
-    "text": "What will you check before approving it?",
-    "generatedText": "What will you check before approving it?",
+    "text": "What will you check before approving the final work?",
+    "generatedText": "What will you check before approving the final work?",
     "hidden": false,
     "conflict": false
    }
@@ -685,7 +690,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -703,7 +709,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -721,7 +728,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -739,8 +747,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -858,7 +866,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -876,7 +885,8 @@
       "phase": "launch"
      },
      "reason": "A menu was requested, but no owner was named to supply the menu items and prices.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the menu and prices?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -894,7 +904,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -912,7 +923,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -930,8 +942,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -1055,7 +1067,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -1073,7 +1086,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -1210,7 +1224,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -1239,8 +1254,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    }
@@ -1326,7 +1341,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -1344,7 +1360,8 @@
       "phase": "launch"
      },
      "reason": "A page count or range was mentioned without listing the pages.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which exact pages should be included at launch?"
     },
     "review": "pending",
     "sourceOrder": 100002,
@@ -1384,8 +1401,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -1482,7 +1499,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -1500,7 +1518,8 @@
       "phase": "launch"
      },
      "reason": "A page count or range was mentioned without listing the pages.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which exact pages should be included at launch?"
     },
     "review": "pending",
     "sourceOrder": 100002,
@@ -1518,7 +1537,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -1536,7 +1556,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -1554,8 +1575,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -1684,7 +1705,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -1702,8 +1724,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -1811,7 +1833,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -1829,7 +1852,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -1847,8 +1871,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -1950,7 +1974,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -2071,7 +2096,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -2192,7 +2218,8 @@
       "phase": "delivery"
      },
      "reason": "No approval or acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving the final work?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -2210,8 +2237,8 @@
      "d-1-3"
     ],
     "category": "acceptance",
-    "text": "What will you check before approving it?",
-    "generatedText": "What will you check before approving it?",
+    "text": "What will you check before approving the final work?",
+    "generatedText": "What will you check before approving the final work?",
     "hidden": false,
     "conflict": false
    }
@@ -2302,7 +2329,8 @@
       "phase": "delivery"
      },
      "reason": "No approval or acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving the final work?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -2331,8 +2359,8 @@
      "d-1-3"
     ],
     "category": "acceptance",
-    "text": "What will you check before approving it?",
-    "generatedText": "What will you check before approving it?",
+    "text": "What will you check before approving the final work?",
+    "generatedText": "What will you check before approving the final work?",
     "hidden": false,
     "conflict": false
    }
@@ -2428,7 +2456,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -2446,7 +2475,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -2464,7 +2494,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -2482,8 +2513,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -2596,7 +2627,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -2614,7 +2646,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -2741,7 +2774,8 @@
       "phase": "launch"
      },
      "reason": "A page count or range was mentioned without listing the pages.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which exact pages should be included at launch?"
     },
     "review": "pending",
     "sourceOrder": 100002,
@@ -2759,7 +2793,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -2777,7 +2812,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -2904,7 +2940,8 @@
       "phase": "launch"
      },
      "reason": "A menu was requested, but no owner was named to supply the menu items and prices.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the menu and prices?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -2922,7 +2959,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -2940,7 +2978,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -3067,7 +3106,8 @@
       "phase": "delivery"
      },
      "reason": "No clear deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or deliverable be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -3085,7 +3125,8 @@
       "phase": "delivery"
      },
      "reason": "No delivery date or milestone timing was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the final deliverable be ready?"
     },
     "review": "pending",
     "sourceOrder": 100002,
@@ -3103,7 +3144,8 @@
       "phase": "delivery"
      },
      "reason": "No approval or acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving the final work?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -3143,8 +3185,8 @@
      "d-1-5"
     ],
     "category": "acceptance",
-    "text": "What will you check before approving it?",
-    "generatedText": "What will you check before approving it?",
+    "text": "What will you check before approving the final work?",
+    "generatedText": "What will you check before approving the final work?",
     "hidden": false,
     "conflict": false
    }
@@ -3230,7 +3272,8 @@
       "phase": "delivery"
      },
      "reason": "No clear deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or deliverable be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -3332,7 +3375,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -3350,7 +3394,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -3368,7 +3413,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -3386,8 +3432,8 @@
      "d-1-2"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -3537,7 +3583,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -3555,7 +3602,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -3648,7 +3696,8 @@
       "phase": "launch"
      },
      "reason": "A menu was requested, but no owner was named to supply the menu items and prices.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the menu and prices?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -3666,7 +3715,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -3684,7 +3734,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -3821,7 +3872,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -3839,7 +3891,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -3857,7 +3910,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -3875,8 +3929,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -3984,7 +4038,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -4002,7 +4057,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -4091,7 +4147,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -4109,7 +4166,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -4127,7 +4185,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -4165,8 +4224,8 @@
      "d-1-2"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -4242,7 +4301,8 @@
       "phase": "delivery"
      },
      "reason": "No delivery date or milestone timing was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the final deliverable be ready?"
     },
     "review": "pending",
     "sourceOrder": 100002,
@@ -4260,7 +4320,8 @@
       "phase": "delivery"
      },
      "reason": "No approval or acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving the final work?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -4304,8 +4365,8 @@
      "d-1-3"
     ],
     "category": "acceptance",
-    "text": "What will you check before approving it?",
-    "generatedText": "What will you check before approving it?",
+    "text": "What will you check before approving the final work?",
+    "generatedText": "What will you check before approving the final work?",
     "hidden": false,
     "conflict": false
    }
@@ -4396,7 +4457,8 @@
       "phase": "delivery"
      },
      "reason": "No approval or acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving the final work?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -4414,8 +4476,8 @@
      "d-1-3"
     ],
     "category": "acceptance",
-    "text": "What will you check before approving it?",
-    "generatedText": "What will you check before approving it?",
+    "text": "What will you check before approving the final work?",
+    "generatedText": "What will you check before approving the final work?",
     "hidden": false,
     "conflict": false
    }
@@ -4682,7 +4744,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -4700,7 +4763,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -4821,7 +4885,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -4839,7 +4904,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -4992,7 +5058,8 @@
       "phase": "launch"
      },
      "reason": "A page count or range was mentioned without listing the pages.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which exact pages should be included at launch?"
     },
     "review": "pending",
     "sourceOrder": 100002,
@@ -5010,7 +5077,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -5028,7 +5096,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -5160,7 +5229,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -5178,7 +5248,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -5315,7 +5386,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -5333,8 +5405,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    }
@@ -5430,7 +5502,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -5448,8 +5521,8 @@
      "d-1-3"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    }
@@ -5577,7 +5650,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -5595,7 +5669,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -5775,7 +5850,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -5793,7 +5869,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -5909,7 +5986,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -5927,7 +6005,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -6112,7 +6191,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -6130,7 +6210,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -6252,30 +6333,13 @@
     "finding": {
      "kind": "missing",
      "topic": {
-      "field": "page_scope",
-      "subject": "page_list",
-      "phase": "launch"
-     },
-     "reason": "A page count or range was mentioned without listing the pages.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
-    },
-    "review": "pending",
-    "sourceOrder": 100002,
-    "category": "scope",
-    "origin": "auto",
-    "spanQuotes": []
-   },
-   {
-    "id": "d-1-4",
-    "finding": {
-     "kind": "missing",
-     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -6284,7 +6348,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-4",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -6293,7 +6357,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -6310,17 +6375,6 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "scope",
-    "text": "Which exact pages should be included at launch?",
-    "generatedText": "Which exact pages should be included at launch?",
-    "hidden": false,
-    "conflict": false
-   },
-   {
-    "id": "d-1-4",
-    "decisionIds": [
-     "d-1-4"
-    ],
     "category": "timing",
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
@@ -6328,9 +6382,9 @@
     "conflict": false
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-4",
     "decisionIds": [
-     "d-1-5"
+     "d-1-4"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -6388,7 +6442,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -6406,7 +6461,8 @@
       "phase": "launch"
      },
      "reason": "A page count or range was mentioned without listing the pages.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which exact pages should be included at launch?"
     },
     "review": "pending",
     "sourceOrder": 100002,
@@ -6424,7 +6480,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -6442,7 +6499,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -6460,8 +6518,8 @@
      "d-1-2"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -6585,7 +6643,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -6603,7 +6662,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -6761,7 +6821,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -6779,7 +6840,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -6955,7 +7017,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -6973,7 +7036,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -7022,47 +7086,101 @@
   "id": "X-store",
   "profile": "website",
   "truncatedMatches": false,
-  "suggestedProfile": "general",
+  "suggestedProfile": "website",
   "decisions": [
    {
     "id": "d-1-1",
     "finding": {
-     "kind": "missing",
+     "kind": "confirmed",
      "topic": {
       "field": "deliverable",
+      "subject": "store",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 9,
+       "end": 21
+      }
+     ],
+     "scope": "included",
+     "value": "online store",
+     "reasonCode": "DELIVERABLE_MATCH",
+     "explanation": "Exact quote \"online store\" names a deliverable in launch scope."
+    },
+    "review": "pending",
+    "sourceOrder": 9,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "spanQuotes": [
+     "online store"
+    ]
+   },
+   {
+    "id": "d-1-2",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "date",
+      "subject": "launch",
+      "phase": "launch"
+     },
+     "reason": "No exact launch date was stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "timing",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-3",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "acceptance",
       "subject": "project",
       "phase": "launch"
      },
-     "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reason": "No approval or launch acceptance criteria were stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
-    "sourceOrder": 100001,
-    "category": "scope",
+    "sourceOrder": 100006,
+    "category": "acceptance",
     "origin": "auto",
     "spanQuotes": []
    }
   ],
-  "unclassified": [
-   {
-    "span": {
-     "revision": 1,
-     "start": 0,
-     "end": 22
-    },
-    "text": "Build an online store."
-   }
-  ],
+  "unclassified": [],
   "diagnostics": [],
   "questionGroups": [
    {
-    "id": "d-1-1",
+    "id": "d-1-2",
     "decisionIds": [
-     "d-1-1"
+     "d-1-2"
     ],
-    "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
+    "id": "d-1-3",
+    "decisionIds": [
+     "d-1-3"
+    ],
+    "category": "acceptance",
+    "text": "What will you check before approving it?",
+    "generatedText": "What will you check before approving it?",
     "hidden": false,
     "conflict": false
    }
@@ -7116,7 +7234,8 @@
       "phase": "delivery"
      },
      "reason": "No delivery date or milestone timing was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the final deliverable be ready?"
     },
     "review": "pending",
     "sourceOrder": 100002,
@@ -7134,7 +7253,8 @@
       "phase": "delivery"
      },
      "reason": "No approval or acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving the final work?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -7163,8 +7283,8 @@
      "d-1-3"
     ],
     "category": "acceptance",
-    "text": "What will you check before approving it?",
-    "generatedText": "What will you check before approving it?",
+    "text": "What will you check before approving the final work?",
+    "generatedText": "What will you check before approving the final work?",
     "hidden": false,
     "conflict": false
    }
@@ -7179,50 +7299,128 @@
    {
     "id": "d-1-1",
     "finding": {
-     "kind": "missing",
+     "kind": "confirmed",
      "topic": {
       "field": "deliverable",
+      "subject": "annual_report",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 10,
+       "end": 23
+      }
+     ],
+     "scope": "included",
+     "value": "annual report",
+     "reasonCode": "DELIVERABLE_MATCH",
+     "explanation": "Exact quote \"annual report\" names a deliverable in launch scope."
+    },
+    "review": "pending",
+    "sourceOrder": 10,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "spanQuotes": [
+     "annual report"
+    ]
+   },
+   {
+    "id": "d-1-2",
+    "finding": {
+     "kind": "confirmed",
+     "topic": {
+      "field": "deliverable",
+      "subject": "business_card",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 34,
+       "end": 47
+      }
+     ],
+     "scope": "included",
+     "value": "business card",
+     "reasonCode": "DELIVERABLE_MATCH",
+     "explanation": "Exact quote \"business card\" names a deliverable in launch scope."
+    },
+    "review": "pending",
+    "sourceOrder": 34,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "spanQuotes": [
+     "business card"
+    ]
+   },
+   {
+    "id": "d-1-3",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "date",
+      "subject": "delivery",
+      "phase": "delivery"
+     },
+     "reason": "No delivery date or milestone timing was stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the final deliverable be ready?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "timing",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "acceptance",
       "subject": "project",
       "phase": "delivery"
      },
-     "reason": "No clear deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reason": "No approval or acceptance criteria were stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving the final work?"
     },
     "review": "pending",
-    "sourceOrder": 100001,
-    "category": "scope",
+    "sourceOrder": 100003,
+    "category": "acceptance",
     "origin": "auto",
     "spanQuotes": []
    }
   ],
-  "unclassified": [
-   {
-    "span": {
-     "revision": 1,
-     "start": 0,
-     "end": 24
-    },
-    "text": "Create an annual report."
-   },
-   {
-    "span": {
-     "revision": 1,
-     "start": 25,
-     "end": 48
-    },
-    "text": "Design a business card."
-   }
-  ],
+  "unclassified": [],
   "diagnostics": [],
   "questionGroups": [
    {
-    "id": "d-1-1",
+    "id": "d-1-3",
     "decisionIds": [
-     "d-1-1"
+     "d-1-3"
     ],
-    "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "category": "timing",
+    "text": "Which date should the final deliverable be ready?",
+    "generatedText": "Which date should the final deliverable be ready?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
+    "id": "d-1-4",
+    "decisionIds": [
+     "d-1-4"
+    ],
+    "category": "acceptance",
+    "text": "What will you check before approving the final work?",
+    "generatedText": "What will you check before approving the final work?",
     "hidden": false,
     "conflict": false
    }
@@ -7466,7 +7664,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -7484,7 +7683,8 @@
       "phase": "launch"
      },
      "reason": "A menu was requested, but no owner was named to supply the menu items and prices.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the menu and prices?"
     },
     "review": "pending",
     "sourceOrder": 100003,
@@ -7502,7 +7702,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -7520,7 +7721,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -7538,8 +7740,8 @@
      "d-1-7"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },
@@ -7865,7 +8067,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -7883,8 +8086,8 @@
      "d-1-2"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    }
@@ -8323,7 +8526,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -8341,7 +8545,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -8784,7 +8989,8 @@
       "phase": "launch"
      },
      "reason": "No clear website or deliverable was named in the client request.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What should the final output or website be?"
     },
     "review": "pending",
     "sourceOrder": 100001,
@@ -8802,7 +9008,8 @@
       "phase": "launch"
      },
      "reason": "No exact launch date was stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Which date should the site go live?"
     },
     "review": "pending",
     "sourceOrder": 100005,
@@ -8820,7 +9027,8 @@
       "phase": "launch"
      },
      "reason": "No approval or launch acceptance criteria were stated.",
-     "reasonCode": "PROFILE_REQUIRED_GAP"
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What will you check before approving it?"
     },
     "review": "pending",
     "sourceOrder": 100006,
@@ -8838,8 +9046,8 @@
      "d-1-2"
     ],
     "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "text": "What should the final output or website be?",
+    "generatedText": "What should the final output or website be?",
     "hidden": false,
     "conflict": false
    },

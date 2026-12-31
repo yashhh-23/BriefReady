@@ -14,7 +14,7 @@ import { detectMissingGaps } from './gaps';
 import { groupCandidates } from './group';
 import { extractOwnershipCandidates } from './rules/ownership';
 import { splitIntoClauses } from './rules/polarity';
-import { EXISTING_ASSET_ASK, INCLUDE_PRONOUN_RE, extractScopeCandidates, findPossessionSpans } from './rules/scope';
+import { EXISTING_ASSET_ASK, INCLUDE_PRONOUN_RE, extractScopeCandidates, findPossessionSpans, type PageList } from './rules/scope';
 import { detectPastDates, extractTimeAndCostCandidates } from './rules/time';
 import { segmentSource } from './segment';
 import { tokenizeSentence } from './tokenize';
@@ -42,6 +42,7 @@ interface CollectedAnalysis {
   hasMenu: boolean;
   hasCopy: boolean;
   hasPhotos: boolean;
+  pageList?: PageList;
   hasPromptInjection: boolean;
   totalNonEnglishHits: number;
   hasSpeakerLabels: boolean;
@@ -177,6 +178,7 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
   const allCandidates: CandidateFinding[] = [];
   const unclassified: UnclassifiedSentence[] = [];
 
+  let pageList: PageList | undefined;
   let isSinglePage = false;
   let isSiteRequest = false;
   let isNonSiteRequest = false;
@@ -236,6 +238,7 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
       if (scopeRes.hasMenu) hasMenu = true;
       if (scopeRes.hasCopy) hasCopy = true;
       if (scopeRes.hasPhotos) hasPhotos = true;
+      if (scopeRes.pageList && (!pageList || scopeRes.pageList.stated >= pageList.stated)) pageList = scopeRes.pageList;
 
       allCandidates.push(...scopeRes.candidates);
       for (const c of scopeRes.candidates) if (c.reasonCode === EXISTING_ASSET_ASK) sentenceAsks.push(c);
@@ -308,6 +311,7 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
     hasMenu,
     hasCopy,
     hasPhotos,
+    ...(pageList ? { pageList } : {}),
     hasPromptInjection,
     totalNonEnglishHits,
     hasSpeakerLabels,
@@ -376,6 +380,7 @@ function finalizeAnalysis(
       hasDeliverable,
       hasFlexibleTiming,
       hasLowCoverage,
+      ...(collected.pageList ? { pageList: collected.pageList } : {}),
     },
     nextId,
   );

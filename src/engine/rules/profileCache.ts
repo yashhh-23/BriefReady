@@ -15,6 +15,7 @@ export interface CompiledProfileSets {
   nonSiteIndicatorRegexes: Array<{ term: string; re: RegExp }>;
   knownFeatureKeysSorted: string[];
   knownFeatureRegexes: Array<{ key: string; canonical: string; re: RegExp }>;
+  deliverableAliasPatterns: Array<{ re: RegExp; subject: string; label: string; site: boolean }>;
   assetKeysSorted: string[];
   phaseTwoNorms: string[];
   acceptanceNorms: string[];
@@ -62,6 +63,13 @@ export function getCompiledProfileSets(profile: ReviewProfile): CompiledProfileS
       canonical: d.knownFeatures[fk] ?? fk,
       re: new RegExp(`\\b${escapeRegExp(fk)}\\b`, 'gi'),
     })),
+    deliverableAliasPatterns: Object.keys(d.deliverableAliases)
+      .sort((a, b) => b.length - a.length)
+      .map((alias) => {
+        const entry = d.deliverableAliases[alias]!;
+        const words = normalizeToken(alias).split(/\s+/).map(escapeRegExp).join('\\s+');
+        return { re: new RegExp(`\\b${words}\\b`, 'gi'), subject: entry.subject, label: alias, site: entry.site };
+      }),
     assetKeysSorted: Object.keys(d.assetTerms).sort((a, b) => b.length - a.length),
     phaseTwoNorms: d.phaseTwoTerms.map(normalizeToken),
     acceptanceNorms: d.acceptanceTerms.map(normalizeToken),

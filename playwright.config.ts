@@ -4,6 +4,11 @@ const isCI = Boolean(
   (globalThis as { process?: { env?: { CI?: string } } }).process?.env?.CI,
 );
 
+// Single setting for the preview server address; the base URL, health URL and command all derive from it.
+const HOST = '127.0.0.1';
+const PORT = 4173;
+const BASE_URL = `http://${HOST}:${PORT}`;
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -11,7 +16,7 @@ export default defineConfig({
   retries: isCI ? 1 : 0,
   reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: BASE_URL,
     trace: 'on-first-retry',
   },
   projects: [
@@ -21,8 +26,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173',
-    url: 'http://127.0.0.1:4173',
+    command: `npm run preview -- --host ${HOST} --port ${PORT}`,
+    url: BASE_URL,
     reuseExistingServer: !isCI,
     timeout: 30_000,
   },

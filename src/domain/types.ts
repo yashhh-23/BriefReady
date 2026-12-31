@@ -1,4 +1,6 @@
-export const MAX_SOURCE_CODE_POINTS = 10_000;
+import { MAX_CODE_POINTS } from '../../shared/contracts';
+
+export const MAX_SOURCE_CODE_POINTS = MAX_CODE_POINTS;
 
 export type ProfileId = 'general' | 'website';
 
@@ -188,10 +190,9 @@ interface ProfileDictionaries {
   knownFeatures: Record<string, string>;
   assetTerms: Record<string, string>;
   units: string[];
-  currencies: string[];
+  /** Named deliverables beyond the built-in patterns ("online store", "annual report"); site=true marks a web deliverable. */
+  deliverableAliases: Record<string, { subject: string; site: boolean }>;
   phaseTwoTerms: string[];
-  launchTerms: string[];
-  abbreviations: string[];
   nonEnglishHints: string[];
   promptInjectionHints: string[];
   speakerLabels: string[];

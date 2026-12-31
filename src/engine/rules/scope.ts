@@ -35,6 +35,39 @@ const INCLUDE_OWNED_RE = /\b(?:want|need|like|would\s+like|please)\b[^.!?]*\b(?:
 /** A clause that only asks for an already-mentioned object to be shown ("Please display it."). */
 export const INCLUDE_PRONOUN_RE = /^\W*(?:(?:please|also|and)\s+)*(?:display|show|include|add|feature|put|place|use|keep|list)\s+(?:it|them|that|this)\b/i;
 
+export interface PageList {
+  stated: number;
+  names: string[];
+}
+
+const KNOWN_PAGE_NAMES = new Set([
+  'home', 'homepage', 'about', 'contact', 'services', 'pricing', 'blog', 'gallery', 'faq', 'menu', 'shop',
+  'store', 'team', 'portfolio', 'products', 'testimonials', 'careers', 'news', 'events', 'booking',
+]);
+const PAGE_LIST_INTRO_RE =
+  /^\s*(?:(?:for|on|in)\s+(?:an?|the|our|my)\s+(?:(?:web)?site|app)\s*)?(?::|-|–|—|including|namely|such\s+as|are|being)\s*(.+?)\s*[.!?]*\s*$/i;
+
+/**
+ * Names after a stated page count ("3 pages for a website: Home, About and Contact"). Conservative: every item must be
+ * one to three letters-only words that are capitalised or a common page name, otherwise no list is reported.
+ */
+export function extractPageNames(afterCount: string): string[] | null {
+  const m = PAGE_LIST_INTRO_RE.exec(afterCount);
+  if (!m) return null;
+  const items = m[1]!.split(/\s*(?:,|&|;|\band\b|\bplus\b)\s*/i).map((x) => x.trim()).filter(Boolean);
+  if (items.length === 0) return null;
+  const names: string[] = [];
+  for (const item of items) {
+    const words = item.split(/\s+/);
+    if (words.length > 3 || !words.every((w) => /^[A-Za-z][A-Za-z'-]*$/.test(w))) return null;
+    const known = KNOWN_PAGE_NAMES.has(normalizeToken(item));
+    if (!known && !/^[A-Z]/.test(item)) return null;
+    const key = normalizeToken(item);
+    if (!names.some((n) => normalizeToken(n) === key)) names.push(item);
+  }
+  return names;
+}
+
 export interface PossessionSpan {
   start: number;
   end: number;
@@ -85,6 +118,8 @@ export function extractScopeCandidates(
   hasMenu: boolean;
   hasCopy: boolean;
   hasPhotos: boolean;
+  /** Pages named after a stated page count ("3 pages: Home, About and Contact"). */
+  pageList?: PageList;
 } {
   const candidates: CandidateFinding[] = [];
   const sets = getCompiledProfileSets(profile);
@@ -99,6 +134,7 @@ export function extractScopeCandidates(
   let hasMenu = false;
   let hasCopy = false;
   let hasPhotos = false;
+  let pageList: PageList | undefined;
 
   if (skipUntrusted || clause.speakerPrefix) {
     return { candidates, isSinglePage, isSiteRequest, isNonSiteRequest, hasMenu, hasCopy, hasPhotos };
@@ -293,6 +329,10 @@ export function extractScopeCandidates(
       if (isPages) {
         isSiteRequest = true;
         if (n1 === 1) isSinglePage = true;
+        if (clause.phase !== 'phase_two' && n1 !== null && n1 > 1) {
+          const names = extractPageNames(clause.text.slice(tNext.end - clause.start));
+          if (names) pageList = { stated: n1, names };
+        }
         const refStart = clause.phase === 'phase_two' ? clause.start : t0.start;
         const refEnd = clause.phase === 'phase_two' ? clause.end : tNext.end;
         const val = clause.phase === 'phase_two' ? `Phase two expands to ${countText}` : `${countText} (${phaseLabel})`;
@@ -314,6 +354,13 @@ export function extractScopeCandidates(
 
   // 4. Primary deliverables (one-page site, landing page, portfolio site, menu page, logo, brochure, SVG/PNG files)
   const deliverablePatterns: Array<{ re: RegExp; subject: string; label: string; isSite?: boolean; single?: boolean; nonSite?: boolean }> = [
+    // Profile-specific aliases ("online store", "annual report") come first so they win over generic words.
+    ...sets.deliverableAliasPatterns.map((a) => ({
+      re: a.re,
+      subject: a.subject,
+      label: a.label,
+      ...(a.site ? { isSite: true } : { nonSite: true }),
+    })),
     { re: /\bone[- ]page\s+(?:web)?site\b/gi, subject: 'site', label: 'one-page site', isSite: true, single: true },
     { re: /\bsingle[- ]page\s+(?:web)?site\b/gi, subject: 'site', label: 'single-page site', isSite: true, single: true },
     { re: /\blanding\s+page\b/gi, subject: 'site', label: 'landing page', isSite: true, single: true },
@@ -437,6 +484,27 @@ export function extractScopeCandidates(
     }
   }
 
+  // 6. Conservative verb/object rule: "Create a wedding invitation suite" names something to make that no pattern knows.
+  // The object is anchored to the real words and kept for review, never treated as a recognised deliverable.
+  if (!candidates.some((c) => ['feature', 'deliverable', 'page_count'].includes(c.topic.field)) && !clause.inquiry) {
+    const obj = findUnfamiliarObject(clause);
+    if (obj && !overlapsAny(obj.start, obj.end, assetObjectSpans) && !overlapsAny(obj.start, obj.end, possessionSpans)) {
+      const text = sliceRange(clause, obj.start, obj.end);
+      candidates.push({
+        topic: { field: 'deliverable', subject: normalizeToken(text).replace(/\s+/g, '_'), phase: phaseLabel },
+        kind: 'unclear',
+        value: text,
+        reason: `"${text}" looks like something to produce, but it is not a deliverable type this profile recognises.`,
+        reasonCode: 'DELIVERABLE_UNFAMILIAR',
+        refs: [{ revision, start: obj.start, end: obj.end }],
+        clauseSpan,
+        category: 'scope',
+        questionTemplate: `You asked for "${text}". Is that the main deliverable, and what should it include?`,
+        sourceOrder: obj.start,
+      });
+    }
+  }
+
   // Track assets mentioned for downstream gap checks (does NOT settle ownership!).
   if (/\bcopy\b/i.test(clause.text)) hasCopy = true;
   if (/\bphotos?\b/i.test(clause.text)) hasPhotos = true;
@@ -449,7 +517,32 @@ export function extractScopeCandidates(
     hasMenu,
     hasCopy,
     hasPhotos,
+    ...(pageList ? { pageList } : {}),
   };
+}
+
+const OBJECT_VERBS = new Set(['build', 'create', 'design', 'make', 'develop', 'produce']);
+const OBJECT_STOP_WORDS = new Set([
+  'for', 'with', 'that', 'which', 'to', 'and', 'or', 'in', 'on', 'by', 'from', 'using', 'about', 'of', 'so', 'but',
+  'as', 'at', 'before', 'after', 'when', 'if', 'where', 'because', 'like', 'into', 'than', 'then', 'please',
+]);
+const OBJECT_REJECT_FIRST = new Set(['lot', 'bit', 'change', 'changes', 'decision', 'difference', 'sense', 'note', 'start', 'few', 'little', 'list']);
+
+function findUnfamiliarObject(clause: Clause): { start: number; end: number } | null {
+  const re = /\b(build|create|design|make|develop|produce)\s+(?:an?|the|our|my|some)\s+((?:[A-Za-z][A-Za-z-]*)(?:\s+[A-Za-z][A-Za-z-]*){0,3})/i;
+  const m = re.exec(clause.text);
+  if (!m || !OBJECT_VERBS.has(m[1]!.toLowerCase())) return null;
+  const words = m[2]!.split(/\s+/);
+  const kept: string[] = [];
+  for (const w of words) {
+    if (OBJECT_STOP_WORDS.has(w.toLowerCase())) break;
+    kept.push(w);
+  }
+  if (kept.length === 0 || OBJECT_REJECT_FIRST.has(kept[0]!.toLowerCase())) return null;
+  const objectText = kept.join(' ');
+  const offsetInMatch = m[0].length - m[2]!.length;
+  const start = clause.start + m.index + offsetInMatch;
+  return { start, end: start + objectText.length };
 }
 
 function unsupportedQuantity(

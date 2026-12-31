@@ -63,7 +63,10 @@
       "question": "Which date should the site go live?",
       "missingReason": "No exact launch date was stated.",
       "requiredWhen": "deliverable_known",
-      "skipIfTopics": ["timing_flexible", "delivery.date"],
+      "skipIfTopics": [
+        "timing_flexible",
+        "delivery.date"
+      ],
       "order": 5
     },
     {
@@ -290,21 +293,6 @@
       "file",
       "files"
     ],
-    "currencies": [
-      "INR",
-      "USD",
-      "EUR",
-      "GBP",
-      "AUD",
-      "CAD",
-      "JPY",
-      "SGD",
-      "AED",
-      "₹",
-      "$",
-      "€",
-      "£"
-    ],
     "phaseTwoTerms": [
       "phase two",
       "phase 2",
@@ -315,28 +303,6 @@
       "after launch",
       "post-launch",
       "post launch"
-    ],
-    "launchTerms": [
-      "at launch",
-      "launch",
-      "go live",
-      "go-live",
-      "release"
-    ],
-    "abbreviations": [
-      "e.g.",
-      "i.e.",
-      "etc.",
-      "vs.",
-      "mr.",
-      "mrs.",
-      "ms.",
-      "dr.",
-      "st.",
-      "no.",
-      "approx.",
-      "inc.",
-      "ltd."
     ],
     "nonEnglishHints": [
       "chahiye",
@@ -391,6 +357,56 @@
       "matches my",
       "matches our",
       "acceptance criteria"
-    ]
+    ],
+    "deliverableAliases": {
+      "online store": {
+        "subject": "store",
+        "site": true
+      },
+      "online shop": {
+        "subject": "store",
+        "site": true
+      },
+      "web store": {
+        "subject": "store",
+        "site": true
+      },
+      "webshop": {
+        "subject": "store",
+        "site": true
+      },
+      "web app": {
+        "subject": "web_app",
+        "site": true
+      },
+      "annual report": {
+        "subject": "annual_report",
+        "site": false
+      },
+      "business card": {
+        "subject": "business_card",
+        "site": false
+      },
+      "business cards": {
+        "subject": "business_card",
+        "site": false
+      },
+      "pitch deck": {
+        "subject": "pitch_deck",
+        "site": false
+      },
+      "slide deck": {
+        "subject": "slide_deck",
+        "site": false
+      },
+      "brand guide": {
+        "subject": "brand_guide",
+        "site": false
+      },
+      "newsletter template": {
+        "subject": "newsletter_template",
+        "site": false
+      }
+    }
   }
 }
