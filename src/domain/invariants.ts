@@ -1,4 +1,4 @@
-import { isValidSpan, normalizeToken, sliceSpan } from './evidence';
+import { canonicalSubject, isValidSpan, normalizeToken, sliceSpan } from './evidence';
 import type { Decision, InvariantViolation, Span } from './types';
 
 const GROUNDING_STOPWORDS = new Set([
@@ -247,10 +247,6 @@ export interface ScopeConflict {
   decisionIds: string[];
 }
 
-function conflictSubject(decision: Decision): string {
-  return normalizeToken(decision.finding.topic.subject).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
 /**
  * Cross-field conflict check (P1-6): the same subject in the same phase must never be both included and excluded,
  * whichever field each decision uses ("feature: map" and "exclusion: map"). Dismissed decisions do not count.
@@ -261,7 +257,7 @@ export function findScopeConflicts(decisions: readonly Decision[]): ScopeConflic
   for (const d of decisions) {
     if (d.review === 'dismissed' || d.finding.kind !== 'confirmed') continue;
     if (!CONFLICT_FIELDS.has(d.finding.topic.field)) continue;
-    const subject = conflictSubject(d);
+    const subject = canonicalSubject(d.finding.topic.subject);
     if (NON_SUBJECTS.has(subject)) continue;
     const key = `${subject}|${d.finding.topic.phase}`;
     const g = groups.get(key) ?? { subject, phase: d.finding.topic.phase, included: [], excluded: [] };

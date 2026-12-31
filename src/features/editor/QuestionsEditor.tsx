@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useReview } from '../../app/ReviewProvider';
-import { deriveQuestions } from '../../outputs/questions';
-import { selectDecisionsInOrder } from '../../review/selectors';
+import { deriveHiddenQuestions, deriveQuestions } from '../../outputs/questions';
 
 export function QuestionsEditor() {
   const { state, dispatch } = useReview();
@@ -11,21 +10,9 @@ export function QuestionsEditor() {
     setShowAll(false);
   }, [state.sessionId, state.revision]);
 
-  const seenQuestionText = new Set<string>();
-  const questions = deriveQuestions(state).filter((q) => {
-    const key = q.text.trim().toLowerCase();
-    // Always keep rows the user just cleared while editing; deduplicate identical non-empty conflict prompts.
-    if (key.length === 0) return true;
-    if (seenQuestionText.has(key)) return false;
-    seenQuestionText.add(key);
-    return true;
-  });
-  const hiddenQuestions = selectDecisionsInOrder(state).filter(
-    (d) =>
-      d.review !== 'dismissed' &&
-      d.questionHidden &&
-      (d.finding.kind === 'missing' || d.finding.kind === 'unclear'),
-  );
+  // Identical prompts are already merged into one group by selectQuestionGroups.
+  const questions = deriveQuestions(state);
+  const hiddenQuestions = deriveHiddenQuestions(state);
 
   const visible = showAll ? questions : questions.slice(0, 5);
   const hasMore = questions.length > 5;
@@ -56,7 +43,7 @@ export function QuestionsEditor() {
         </div>
       ) : (
         visible.map((q, idx) => (
-          <div className="question-edit-row" key={q.decisionId} data-testid={`question-row-${idx}`}>
+          <div className="question-edit-row" key={q.id} data-testid={`question-row-${idx}`}>
             <div className="question-edit-head">
               <span className="micro-label">
                 Q{idx + 1} · {q.category}
@@ -71,7 +58,7 @@ export function QuestionsEditor() {
                     dispatch({
                       type: 'MOVE_QUESTION',
                       sessionId: state.sessionId,
-                      decisionId: q.decisionId,
+                      decisionId: q.id,
                       direction: 'up',
                     })
                   }
@@ -88,7 +75,7 @@ export function QuestionsEditor() {
                     dispatch({
                       type: 'MOVE_QUESTION',
                       sessionId: state.sessionId,
-                      decisionId: q.decisionId,
+                      decisionId: q.id,
                       direction: 'down',
                     })
                   }
@@ -104,7 +91,7 @@ export function QuestionsEditor() {
                     dispatch({
                       type: 'HIDE_QUESTION',
                       sessionId: state.sessionId,
-                      decisionId: q.decisionId,
+                      decisionId: q.id,
                       hidden: true,
                     })
                   }
@@ -114,11 +101,11 @@ export function QuestionsEditor() {
                 </button>
               </div>
             </div>
-            <label htmlFor={`q-input-${q.decisionId}`} className="sr-only">
+            <label htmlFor={`q-input-${q.id}`} className="sr-only">
               Question {idx + 1} text
             </label>
             <input
-              id={`q-input-${q.decisionId}`}
+              id={`q-input-${q.id}`}
               type="text"
               className="inline-input"
               value={q.text}
@@ -126,7 +113,7 @@ export function QuestionsEditor() {
                 dispatch({
                   type: 'EDIT_QUESTION',
                   sessionId: state.sessionId,
-                  decisionId: q.decisionId,
+                  decisionId: q.id,
                   text: e.target.value,
                 })
               }
@@ -141,10 +128,8 @@ export function QuestionsEditor() {
             Hidden prompts ({hiddenQuestions.length}) — fields stay open in brief
           </span>
           {hiddenQuestions.map((d) => (
-            <div className="unclassified-row" key={d.id}>
-              <span>
-                {d.finding.topic.field} · {d.finding.topic.subject}
-              </span>
+            <div className="unclassified-row" key={d.id} data-testid="hidden-question-row">
+              <span>{d.text}</span>
               <button
                 type="button"
                 className="btn btn-sm"

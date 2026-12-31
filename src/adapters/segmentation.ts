@@ -40,6 +40,8 @@ function isLikelyBreak(line: string, dotIndex: number): boolean {
   }
   const token = line.slice(wordStart, dotIndex + 1).toLowerCase();
   if (ABBREVIATIONS.has(token)) return false;
+  // "Rs. 50,000": the rupee abbreviation is followed by an amount, not a new sentence.
+  if (token === 'rs.' && /^\s*\d/.test(line.slice(dotIndex + 1))) return false;
   if (/^\d+\.$/.test(token) && wordStart === 0) return false;
   if (/^[a-z]\.$/i.test(token)) return false;
 

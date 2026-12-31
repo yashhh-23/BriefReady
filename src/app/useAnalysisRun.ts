@@ -83,8 +83,10 @@ export function useAnalysisRun(
           banner: {
             status: 'rate_limited',
             provider: null,
-            message: 'AI assistance hit its temporary usage cap. Keep reviewing locally below.',
-            reasonCode: 'RATE_LIMITED',
+            message: response.diagnostics.includes('PROVIDERS_COOLING_DOWN')
+              ? 'AI providers are temporarily rate limited. Try again in a minute. Keep reviewing locally below.'
+              : 'AI assistance hit its temporary usage cap. Keep reviewing locally below.',
+            reasonCode: response.diagnostics.includes('PROVIDERS_COOLING_DOWN') ? 'PROVIDERS_COOLING_DOWN' : 'RATE_LIMITED',
           },
         });
         return;

@@ -3,7 +3,7 @@ import { useReview } from '../../app/ReviewProvider';
 import { countCodePoints, validateSourceInput } from '../../domain/evidence';
 import { MAX_SOURCE_CODE_POINTS, type ProfileId } from '../../domain/types';
 
-export const SAMPLE_CAFE_REQUEST =
+const SAMPLE_CAFE_REQUEST =
   'Build a one-page site for our café with a menu and a map. We’ll send the photos. Make it modern and launch ASAP. No online ordering at launch.';
 
 export function IntakePane() {

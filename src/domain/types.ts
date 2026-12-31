@@ -57,7 +57,7 @@ export type Finding =
       explanation?: string;
     };
 
-export type ReviewStatus = 'pending' | 'accepted' | 'dismissed';
+type ReviewStatus = 'pending' | 'accepted' | 'dismissed';
 
 export interface Decision {
   id: string;
@@ -155,7 +155,7 @@ export interface UnclassifiedSentence {
   text: string;
 }
 
-export interface ProfileField {
+interface ProfileField {
   topicKey: string;
   field: string;
   subject: string;
@@ -171,7 +171,7 @@ export interface ProfileField {
   order: number;
 }
 
-export interface ProfileDictionaries {
+interface ProfileDictionaries {
   requestVerbs: string[];
   exclusionTerms: string[];
   contrastTerms: string[];
@@ -246,8 +246,4 @@ export interface InvariantViolation {
 
 export function topicKey(topic: Topic): string {
   return `${topic.field}|${topic.subject}|${topic.phase}`;
-}
-
-export function isSameSpan(a: Span, b: Span): boolean {
-  return a.revision === b.revision && a.start === b.start && a.end === b.end;
 }

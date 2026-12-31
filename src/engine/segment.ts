@@ -4,7 +4,7 @@ import type { SegmenterAdapter, SentenceSegment } from '../domain/types';
  * Split source into lines preserving exact half-open UTF-16 offsets across LF, CRLF, and CR.
  * Never trims or normalizes the stored source string.
  */
-export function splitLinesWithOffsets(source: string): Array<{ text: string; start: number; end: number; lineIndex: number }> {
+function splitLinesWithOffsets(source: string): Array<{ text: string; start: number; end: number; lineIndex: number }> {
   const lines: Array<{ text: string; start: number; end: number; lineIndex: number }> = [];
   let start = 0;
   let lineIndex = 0;

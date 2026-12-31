@@ -28,9 +28,17 @@ const SCALE_WORDS = String.raw`lakhs?|lacs?|crores?|cr|thousand|million|mn|k|m`;
 // Full numeric token supporting ungrouped (50000), western (1,250,000), Indian (1,50,000) grouping,
 // decimals, and an optional scale word. A comma or decimal point followed by a digit can never end the match.
 const NUM_PATTERN = String.raw`(?:\d{1,3}(?:,\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)(?:\s*(?:${SCALE_WORDS})(?![A-Za-z0-9]))?`;
-const CURRENCY_CODE = String.raw`INR|USD|EUR|GBP|AUD|CAD|JPY|SGD|AED`;
+const CURRENCY_CODE = String.raw`INR|USD|EUR|GBP|AUD|CAD|JPY|SGD|AED|Rs\.?|rupees?`;
 const CURRENCY_SYM = String.raw`₹|\$|€|£`;
 const QUALIFIER = String.raw`up\s+to|under|around|about|max(?:imum)?|at\s+most`;
+// Month-first dates: "June 1, 2027", "Jun 1st 2027".
+const MONTH_FIRST_DATE_RE =
+  /\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/gi;
+// Words that bound a date: "no later than 15 May 2027", "on or before ...". Kept with the date as evidence.
+const DATE_BOUND_BEFORE_RE = /\b(?:no|not)\s+later\s+than\s+$|\bat\s+the\s+latest\s*(?:by\s+)?$|\bon\s+or\s+before\s+$|\bnot\s+(?:after|beyond)\s+$/i;
+// Recurring period, per-unit, and tax qualifiers that belong to an amount ("per month", "plus GST", "one-time").
+const AMOUNT_QUALIFIER_RE =
+  /^\s*(?:(?:per|a|an|every|each|\/)\s*(?:month|year|annum|week|day|hour|page|item|unit|piece|screen|user)|(?:monthly|yearly|annually|annual|quarterly|weekly)|(?:one[- ]time|one[- ]off|upfront|fixed)|(?:plus|\+|excluding|exclusive\s+of|inclusive\s+of|including|incl|excl)\s*(?:applicable\s+)?(?:GST|VAT|taxes|tax))(?![A-Za-z0-9])/i;
 const DASHES = '\\-\u2010-\u2015\u2212';
 // Boundary after an amount: end, whitespace, punctuation, or a range dash. Never a digit, or "," / "." before a digit.
 const AMOUNT_END = String.raw`(?=$|[\s.,;:!?)${DASHES}])(?![.,]\d)(?!\s*(?:billion|bn|trillion|tn|thousand|lakhs?|lacs?|crores?|cr|million|mn)(?![A-Za-z0-9]))`;
@@ -77,7 +85,7 @@ const SCALE_MULTIPLIERS: Record<string, number> = {
 };
 
 /** Numeric value of an amount token such as "1,50,000", "₹1.5 lakh" digits, "20k". Null when unreadable. */
-export function parseAmountValue(token: string): number | null {
+function parseAmountValue(token: string): number | null {
   const m = /^(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z]*)$/.exec(token.trim());
   if (!m) return null;
   const n = Number.parseFloat(m[1]!.replace(/,/g, ''));
@@ -99,7 +107,7 @@ interface MoneyPhrase {
  * Find whole monetary phrases (amount, scale word, comparator, and both range endpoints)
  * so that atomic numbers are never extracted from inside them.
  */
-export function findMoneyPhrases(text: string): MoneyPhrase[] {
+function findMoneyPhrases(text: string): MoneyPhrase[] {
   interface Endpoint { start: number; end: number; num: string }
   const endpoints: Endpoint[] = [];
   for (const [re, numGroup] of [[PREFIX_CURRENCY_RE, 4], [SUFFIX_CURRENCY_RE, 2]] as const) {
@@ -138,6 +146,13 @@ export function findMoneyPhrases(text: string): MoneyPhrase[] {
         }
       }
     }
+    // Keep recurring periods, per-unit pricing, and tax wording with the amount instead of dropping them.
+    let qual = AMOUNT_QUALIFIER_RE.exec(text.slice(end));
+    while (qual) {
+      end += qual[0].length;
+      qual = AMOUNT_QUALIFIER_RE.exec(text.slice(end));
+    }
+    cursor = Math.max(cursor, end);
     const between = BETWEEN_BEFORE_RE.exec(text.slice(0, start));
     if (between && nums.length === 2) start = between.index;
 
@@ -190,6 +205,12 @@ export function detectPastDates(
       day = Number.parseInt(full[1]!, 10);
       month = MONTHS[full[2]!.toLowerCase()] ?? 0;
       year = Number.parseInt(full[3]!, 10);
+    } else if ((MONTH_FIRST_DATE_RE.lastIndex = 0, MONTH_FIRST_DATE_RE.exec(text))) {
+      MONTH_FIRST_DATE_RE.lastIndex = 0;
+      const mf = MONTH_FIRST_DATE_RE.exec(text)!;
+      month = MONTHS[mf[1]!.toLowerCase()] ?? 0;
+      day = Number.parseInt(mf[2]!, 10);
+      year = Number.parseInt(mf[3]!, 10);
     } else {
       ISO_DATE_RE.lastIndex = 0;
       const iso = ISO_DATE_RE.exec(text);
@@ -262,15 +283,40 @@ export function extractTimeAndCostCandidates(
     }
   }
 
-  // 2. Full named dates
-  FULL_DATE_RE.lastIndex = 0;
+  // 2. Full named dates ("15 May 2027") and month-first dates ("June 1, 2027")
   let m: RegExpExecArray | null;
+  const namedDates: Array<{ text: string; index: number; day: number; month: number | undefined; year: number }> = [];
+  FULL_DATE_RE.lastIndex = 0;
   while ((m = FULL_DATE_RE.exec(clause.text)) !== null) {
-    const day = Number.parseInt(m[1]!, 10);
-    const month = MONTHS[m[2]!.toLowerCase()];
-    const year = Number.parseInt(m[3]!, 10);
-    const start = clause.start + m.index;
-    const end = start + m[0].length;
+    namedDates.push({
+      text: m[0],
+      index: m.index,
+      day: Number.parseInt(m[1]!, 10),
+      month: MONTHS[m[2]!.toLowerCase()],
+      year: Number.parseInt(m[3]!, 10),
+    });
+  }
+  MONTH_FIRST_DATE_RE.lastIndex = 0;
+  while ((m = MONTH_FIRST_DATE_RE.exec(clause.text)) !== null) {
+    namedDates.push({
+      text: m[0],
+      index: m.index,
+      day: Number.parseInt(m[2]!, 10),
+      month: MONTHS[m[1]!.toLowerCase()],
+      year: Number.parseInt(m[3]!, 10),
+    });
+  }
+  namedDates.sort((a, b) => a.index - b.index);
+  for (const nd of namedDates) {
+    const { day, month, year } = nd;
+    const dateStart = clause.start + nd.index;
+    const dateEnd = dateStart + nd.text.length;
+    if (overlapsAny(dateStart, dateEnd, usedRanges)) continue;
+    // "No later than 15 May 2027": keep the upper-bound wording with the date.
+    const bound = DATE_BOUND_BEFORE_RE.exec(clause.text.slice(0, nd.index));
+    const start = bound ? clause.start + bound.index : dateStart;
+    const end = dateEnd;
+    const shown = clause.text.slice(start - clause.start, end - clause.start);
     usedRanges.push({ start, end });
 
     const labelPrefix = milestone.charAt(0).toUpperCase() + milestone.slice(1);
@@ -279,8 +325,8 @@ export function extractTimeAndCostCandidates(
         topic: { field: 'date', subject: milestone, phase: clause.phase === 'phase_two' ? 'phase_two' : 'launch' },
         kind: 'confirmed',
         scope: 'included',
-        value: `${labelPrefix}: ${m[0]}`,
-        reason: `Valid calendar date (${m[0]}) bound to "${milestone}" milestone.`,
+        value: `${labelPrefix}: ${shown}`,
+        reason: `Valid calendar date (${nd.text}) bound to "${milestone}" milestone${bound ? ' as an upper bound' : ''}.`,
         reasonCode: 'VALID_ABSOLUTE_DATE',
         explanation: 'Date validated strictly by calendar components without rolling over.',
         refs: [{ revision, start, end }],
@@ -292,14 +338,14 @@ export function extractTimeAndCostCandidates(
       candidates.push({
         topic: { field: 'date', subject: milestone, phase: clause.phase === 'phase_two' ? 'phase_two' : 'launch' },
         kind: 'unclear',
-        value: m[0],
-        reason: `"${m[0]}" is not a valid calendar date. Request a corrected date — never roll over to the next month.`,
+        value: nd.text,
+        reason: `"${nd.text}" is not a valid calendar date. Request a corrected date — never roll over to the next month.`,
         reasonCode: 'INVALID_CALENDAR_DATE',
-        refs: [{ revision, start, end }],
+        refs: [{ revision, start: dateStart, end: dateEnd }],
         clauseSpan,
         category: 'timing',
-        questionTemplate: `"${m[0]}" is not a valid calendar date. Which date did you mean?`,
-        sourceOrder: start,
+        questionTemplate: `"${nd.text}" is not a valid calendar date. Which date did you mean?`,
+        sourceOrder: dateStart,
       });
     }
   }

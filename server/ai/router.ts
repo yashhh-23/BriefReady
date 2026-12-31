@@ -10,6 +10,7 @@ import {
   type ProviderCandidate,
   type ProviderGap,
   type ProviderName,
+  type SourceSegment,
 } from '../../shared/analysis.js';
 import type { ServerAiConfig } from './config.js';
 import {
@@ -128,6 +129,11 @@ function parseAndValidateOutput(rawText: string, maxSegmentId: number): {
   };
 }
 
+function hasVerbatimQuote(segments: readonly SourceSegment[], candidate: ProviderCandidate): boolean {
+  const seg = segments.find((s) => s.segmentId === candidate.segmentId);
+  return Boolean(seg && candidate.quote && seg.text.includes(candidate.quote));
+}
+
 /**
  * Strict ordered fallback router: Groq -> Gemini -> OpenRouter.
  */
@@ -153,24 +159,13 @@ export async function routeHybridAnalysis(
     };
   }
 
-  if (!policy.consumeBudget(clock())) {
-    return {
-      requestId: payload.requestId,
-      schemaVersion: HYBRID_SCHEMA_VERSION,
-      status: 'rate_limited',
-      provider: null,
-      candidates: [],
-      gaps: [],
-      diagnostics: ['APP_DAILY_CAP_REACHED'],
-      partialCoverage: false,
-    };
-  }
-
   const segments = buildSourceSegments(payload.source);
   const maxSegmentId = segments.length > 0 ? segments.length - 1 : 0;
   const userPrompt = buildUserPrompt(payload.profileId, segments);
   const deadlineMs = clock() + policy.hardDeadlineMs;
   const diagnostics: string[] = [];
+  let budgetCharged = false;
+  let attempted = false;
 
   for (const providerName of ORDERED_PROVIDERS) {
     if (deps.externalSignal?.aborted) {
@@ -195,6 +190,25 @@ export async function routeHybridAnalysis(
       diagnostics.push('DEADLINE_EXHAUSTED');
       break;
     }
+
+    // B1: charge the daily budget once, right before the first real provider attempt.
+    // Requests that only hit cooldowns never consume allowance.
+    if (!budgetCharged) {
+      if (!policy.consumeBudget(clock())) {
+        return {
+          requestId: payload.requestId,
+          schemaVersion: HYBRID_SCHEMA_VERSION,
+          status: 'rate_limited',
+          provider: null,
+          candidates: [],
+          gaps: [],
+          diagnostics: ['APP_DAILY_CAP_REACHED'],
+          partialCoverage: false,
+        };
+      }
+      budgetCharged = true;
+    }
+    attempted = true;
 
     const attemptTimeout = Math.min(policy.budgetsMs[providerName], remaining);
     const controller = new AbortController();
@@ -248,6 +262,17 @@ export async function routeHybridAnalysis(
       continue;
     }
 
+    // B2: a response whose every claim fails verbatim quote matching and that has no gaps is
+    // unusable. Try the next provider. An intentionally empty valid response still succeeds.
+    if (
+      validated.candidates.length > 0 &&
+      validated.gaps.length === 0 &&
+      !validated.candidates.some((c) => hasVerbatimQuote(segments, c))
+    ) {
+      diagnostics.push(`${providerName.toUpperCase()}_UNSUPPORTED_QUOTES`);
+      continue;
+    }
+
     if (validated.partial) {
       diagnostics.push(`${providerName.toUpperCase()}_PARTIAL_ROWS_DROPPED`);
     }
@@ -261,6 +286,21 @@ export async function routeHybridAnalysis(
       gaps: validated.gaps,
       diagnostics,
       partialCoverage: validated.partial,
+    };
+  }
+
+  // B1: every configured provider is cooling down and nothing was attempted. Report a
+  // temporary rate-limit state instead of generic unavailability.
+  if (!attempted && enabledProviders.every((p) => diagnostics.includes(`${p.toUpperCase()}_COOLDOWN`))) {
+    return {
+      requestId: payload.requestId,
+      schemaVersion: HYBRID_SCHEMA_VERSION,
+      status: 'rate_limited',
+      provider: null,
+      candidates: [],
+      gaps: [],
+      diagnostics: ['PROVIDERS_COOLING_DOWN', ...diagnostics],
+      partialCoverage: false,
     };
   }
 

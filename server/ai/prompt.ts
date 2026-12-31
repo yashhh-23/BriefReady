@@ -1,6 +1,6 @@
 import type { SourceSegment } from '../../shared/analysis.js';
 
-export const PROMPT_VERSION = '2026-12-hybrid-v1';
+const PROMPT_VERSION = '2026-12-hybrid-v1';
 
 export const SYSTEM_PROMPT = [
   'You extract structured, evidence-backed claims from a single client project request.',

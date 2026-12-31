@@ -2,6 +2,7 @@ import { isValidSpan, normalizeToken, sliceSpan } from '../domain/evidence';
 import { extractQuantitiesAndCurrencies, findScopeConflicts, isGroundedInRefs } from '../domain/invariants';
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
+import { findQuestionGroup, selectQuestionGroups } from './questionGroups';
 
 const IDLE_AI_BANNER = { status: 'idle' as const, provider: null, message: null };
 
@@ -41,7 +42,7 @@ export function createInitialReviewState(sessionId = 1): ReviewState {
   };
 }
 
-export function computeIsStale(
+function computeIsStale(
   analyzedSource: string | null,
   analyzedProfileId: ProfileId | null,
   analyzedProfileVersion: string | null,
@@ -738,21 +739,27 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     }
 
     case 'EDIT_QUESTION': {
-      const decision = state.byId[action.decisionId];
-      if (!decision) return state;
-      return {
-        ...state,
-        byId: { ...state.byId, [decision.id]: { ...decision, questionOverride: action.text } },
-        hasWork: true,
-      };
+      const group = findQuestionGroup(state, action.decisionId);
+      if (!group) return state;
+      const byId = { ...state.byId };
+      for (const id of group.decisionIds) {
+        const d = byId[id];
+        if (d) byId[id] = { ...d, questionOverride: action.text };
+      }
+      return { ...state, byId, hasWork: true };
     }
 
     case 'HIDE_QUESTION': {
-      const decision = state.byId[action.decisionId];
-      if (!decision) return state;
+      const group = findQuestionGroup(state, action.decisionId);
+      if (!group) return state;
+      const byId = { ...state.byId };
+      for (const id of group.decisionIds) {
+        const d = byId[id];
+        if (d) byId[id] = { ...d, questionHidden: action.hidden };
+      }
       return {
         ...state,
-        byId: { ...state.byId, [decision.id]: { ...decision, questionHidden: action.hidden } },
+        byId,
         hasWork: true,
         announcement: action.hidden
           ? 'Question prompt hidden. The underlying field remains visibly open.'
@@ -761,22 +768,24 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     }
 
     case 'MOVE_QUESTION': {
-      const visibleIds = getOpenQuestionIds(state);
-      const idx = visibleIds.indexOf(action.decisionId);
+      const visible = selectQuestionGroups(state).filter((g) => !g.hidden);
+      const idx = visible.findIndex((g) => g.id === action.decisionId || g.decisionIds.includes(action.decisionId));
       if (idx < 0) return state;
       const targetIdx = action.direction === 'up' ? idx - 1 : idx + 1;
-      if (targetIdx < 0 || targetIdx >= visibleIds.length) return state;
+      if (targetIdx < 0 || targetIdx >= visible.length) return state;
 
-      const reordered = [...visibleIds];
+      const reordered = [...visible];
       const moving = reordered[idx]!;
       reordered[idx] = reordered[targetIdx]!;
       reordered[targetIdx] = moving;
 
-      const reorderedSet = new Set(reordered);
+      // Each group keeps all of its members together so the order never splits a grouped question.
+      const reorderedIds = reordered.flatMap((g) => g.decisionIds);
+      const reorderedSet = new Set(reorderedIds);
       const remaining = state.questionOrder.filter((id) => !reorderedSet.has(id));
       return {
         ...state,
-        questionOrder: [...reordered, ...remaining],
+        questionOrder: [...reorderedIds, ...remaining],
         hasWork: true,
         announcement: `Moved question ${action.direction} to position ${targetIdx + 1}.`,
       };
@@ -1039,12 +1048,3 @@ function computeDefaultQuestionOrder(orderedIds: string[], byId: Record<string, 
   return candidates.map((d) => d.id);
 }
 
-function getOpenQuestionIds(state: ReviewState): string[] {
-  return state.questionOrder.filter((id) => {
-    const d = state.byId[id];
-    if (!d) return false;
-    if (d.review === 'dismissed') return false;
-    if (d.questionHidden) return false;
-    return d.finding.kind === 'missing' || d.finding.kind === 'unclear';
-  });
-}

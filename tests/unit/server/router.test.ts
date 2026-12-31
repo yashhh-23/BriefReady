@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerAiConfig } from '../../../server/ai/config';
-import { createInMemoryPolicy } from '../../../server/ai/policy';
+import { createInMemoryPolicy, readBoundedText } from '../../../server/ai/policy';
 import { routeHybridAnalysis } from '../../../server/ai/router';
 import { HYBRID_SCHEMA_VERSION, type AnalyzeRequestPayload } from '../../../shared/analysis';
 
@@ -228,5 +228,102 @@ describe('Hybrid AI router (Groq -> Gemini -> OpenRouter)', () => {
     expect(res.status).toBe('ok');
     expect(res.provider).toBe('gemini');
     expect(res.diagnostics).toContain('GROQ_INVALID_ENVELOPE');
+  });
+});
+
+describe('Round 3 backend fixes (B1-B3)', () => {
+  const jsonResp = (content: string) =>
+    new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content } }] }), { status: 200 });
+
+  it('B1: cooldown-only requests do not consume the daily cap', async () => {
+    let calls = 0;
+    let now = 1_000_000;
+    const policy = createInMemoryPolicy(3);
+    const fetchFn = (async () => {
+      calls++;
+      return new Response('slow down', { status: 429, headers: { 'retry-after': '60' } });
+    }) as typeof fetch;
+    const run = () => routeHybridAnalysis(samplePayload, { config: makeConfig(), fetchFn, policy, clock: () => now });
+
+    const r1 = await run();
+    expect(r1.status).toBe('unavailable');
+    expect(calls).toBe(3);
+
+    const r2 = await run();
+    const r3 = await run();
+    for (const r of [r2, r3]) {
+      expect(r.status).toBe('rate_limited');
+      expect(r.diagnostics).toContain('PROVIDERS_COOLING_DOWN');
+      expect(r.diagnostics).not.toContain('APP_DAILY_CAP_REACHED');
+    }
+    expect(calls).toBe(3);
+
+    const r4 = await run();
+    expect(r4.status).toBe('rate_limited');
+    expect(r4.diagnostics).not.toContain('APP_DAILY_CAP_REACHED');
+    expect(r4.diagnostics).toContain('PROVIDERS_COOLING_DOWN');
+    expect(calls).toBe(3);
+
+    // Only one budget unit was used by req1, so two remain once cooldowns expire.
+    now += 61_000;
+    expect(policy.consumeBudget(now)).toBe(true);
+    expect(policy.consumeBudget(now)).toBe(true);
+    expect(policy.consumeBudget(now)).toBe(false);
+  });
+
+  it('B2: unsupported provider quote falls through to the next provider', async () => {
+    const bad = JSON.stringify({
+      candidates: [
+        { field: 'feature', subject: 'checkout', phase: 'launch', polarity: 'included', value: 'checkout', segmentId: 0, quote: 'checkout', question: '' },
+      ],
+      gaps: [],
+    });
+    const good = JSON.stringify({ candidates: [], gaps: [] });
+    const called: string[] = [];
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = String(input);
+      called.push(url);
+      if (url.includes('groq.com')) return jsonResp(bad);
+      return new Response(
+        JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: good }] } }] }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+    const res = await routeHybridAnalysis(
+      { ...samplePayload, source: 'Build a website with a map. Launch ASAP.' },
+      { config: makeConfig(), fetchFn },
+    );
+    expect(called.length).toBe(2);
+    expect(res.provider).toBe('gemini');
+    expect(res.status).toBe('ok');
+    expect(res.diagnostics).toContain('GROQ_UNSUPPORTED_QUOTES');
+  });
+
+  it('B2: an intentionally empty valid response is ok with no fallback', async () => {
+    let calls = 0;
+    const fetchFn = (async () => {
+      calls++;
+      return jsonResp(JSON.stringify({ candidates: [], gaps: [] }));
+    }) as typeof fetch;
+    const res = await routeHybridAnalysis(samplePayload, { config: makeConfig(), fetchFn });
+    expect(res.status).toBe('ok');
+    expect(res.provider).toBe('groq');
+    expect(calls).toBe(1);
+  });
+
+  it.each([false, true])('B3: declared oversize Content-Length cancels the body (cancel rejects: %s)', async (rejects) => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        c.enqueue(new Uint8Array([65]));
+      },
+      cancel() {
+        cancelled = true;
+        if (rejects) throw new Error('cancel failed');
+      },
+    });
+    const response = new Response(body, { status: 200, headers: { 'content-length': '150000' } });
+    await expect(readBoundedText(response)).resolves.toBeNull();
+    expect(cancelled).toBe(true);
   });
 });

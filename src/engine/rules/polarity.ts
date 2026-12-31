@@ -41,6 +41,7 @@ const POSITIVE_TAIL_STARTERS = new Set([
   'just', 'only', 'instead', 'plus', 'also', 'include', 'including', 'add', 'need', 'want',
   'build', 'make', 'create', 'use', 'with', 'then',
 ]);
+const UNCERTAIN_LEADS = new Set(['maybe', 'perhaps', 'possibly']);
 const CONTRAST_WORDS = new Set(['but', 'however', 'yet', 'although', 'though', 'instead', ';']);
 const INTERROGATIVE_STARTERS = new Set(['is', 'are', 'do', 'does', 'should', 'can', 'could', 'would', 'will']);
 
@@ -57,6 +58,51 @@ function isOptionalWording(text: string): boolean {
   return OPTIONAL_RE.test(text) && !NOT_OPTIONAL_RE.test(text);
 }
 
+/**
+ * "We don't have a website", "we have no logo": a statement about the current situation, not a request to
+ * leave something out. The client's absence of an item usually explains why they want it built (F3).
+ */
+const NEGATED_POSSESSION_RE = /\b(?:we|i)\s+(?:(?:do|did)\s*n['\u2019]?t|do\s+not|don['\u2019]t|dont|currently\s+(?:do\s*n['\u2019]?t|do\s+not)|never)\s+(?:currently\s+|yet\s+)?(?:have|own|got)\b|\b(?:we|i)\s+(?:have|has|own)\s+no\b|\b(?:we|i)\s+(?:haven['\u2019]t|have\s+not)\s+(?:got|yet)\b/i;
+
+export function isNegatedPossession(text: string): boolean {
+  return NEGATED_POSSESSION_RE.test(text);
+}
+
+/**
+ * "No later than 15 May" is an upper bound on a date, not a negation or a deferral (F7).
+ * Removing the phrase before polarity checks keeps the rest of the clause readable.
+ */
+const BOUND_PHRASE_RE = /^(?:no|not)$/;
+function withoutBoundPhrases(group: Token[]): Token[] {
+  const out: Token[] = [];
+  for (let i = 0; i < group.length; i++) {
+    const t = group[i]!;
+    if (BOUND_PHRASE_RE.test(t.norm) && ['later', 'earlier'].includes(group[i + 1]?.norm ?? '') && group[i + 2]?.norm === 'than') {
+      i += 2;
+      continue;
+    }
+    // "not after 15 May", "not beyond June": same bound without "than".
+    if (t.norm === 'not' && ['after', 'beyond'].includes(group[i + 1]?.norm ?? '')) {
+      i += 1;
+      continue;
+    }
+    out.push(t);
+  }
+  return out;
+}
+
+/** Index of the "leave ... out" particle for a separated phrasal verb ("leave login out"), or -1. */
+function findLeaveOutParticle(group: Token[], i: number): number {
+  if (group[i]?.norm !== 'leave') return -1;
+  if (group[i + 1]?.norm === 'out') return i + 1;
+  for (let j = i + 1; j < group.length && j <= i + 6; j++) {
+    const n = group[j]!;
+    if (/^[.,;!?]$/.test(n.raw)) return -1;
+    if (n.norm === 'out') return j;
+  }
+  return -1;
+}
+
 /** Index of a postfix exclusion predicate ("out of scope", "excluded", "left out"), or -1. */
 function findPostfixCueIndex(group: Token[]): number {
   for (let i = 0; i < group.length; i++) {
@@ -64,6 +110,8 @@ function findPostfixCueIndex(group: Token[]): number {
     if (POSTFIX_CUE_WORDS.has(n)) return i;
     if (n === 'out' && group[i + 1]?.norm === 'of' && group[i + 2]?.norm === 'scope') return i;
     if (n === 'left' && group[i + 1]?.norm === 'out') return i;
+    // "login not included", "login isn't included"
+    if (group[i + 1]?.norm === 'included' && (n === 'not' || CONTRACTION_NEGATIONS.has(n)) && i > 0) return i;
   }
   return -1;
 }
@@ -72,7 +120,7 @@ function isPrefixCueAt(group: Token[], i: number): boolean {
   const n = group[i]?.norm;
   if (!n) return false;
   if (PREFIX_CUES.has(n) || CONTRACTION_NEGATIONS.has(n) || n === 'not') return true;
-  return n === 'leave' && group[i + 1]?.norm === 'out';
+  return n === 'leave' && findLeaveOutParticle(group, i) >= 0;
 }
 
 /** True when a negative predicate is itself negated ("not out of scope", "isn't excluded"): the item stays included. */
@@ -90,13 +138,20 @@ function hasNegativeCue(group: Token[]): boolean {
   return group.some((_, i) => isPrefixCueAt(group, i));
 }
 
-export function findNegationTokenIndex(
-  group: Token[],
+function findNegationTokenIndex(
+  rawGroup: Token[],
   exclusionSet: Set<string>,
   idiomNotOnly: boolean,
   hasFlexible: boolean,
 ): number {
+  const group = withoutBoundPhrases(rawGroup);
+  if (group.length !== rawGroup.length) {
+    const idx = findNegationTokenIndex(group, exclusionSet, idiomNotOnly, hasFlexible);
+    return idx < 0 ? -1 : rawGroup.indexOf(group[idx]!);
+  }
   if (idiomNotOnly || hasFlexible) return -1;
+  // "We don't have a website": current state, not an exclusion.
+  if (NEGATED_POSSESSION_RE.test(group.map((t) => t.raw).join(' '))) return -1;
   // "Login is not optional": a firm requirement, never an exclusion.
   if (group.some((t, i) => t.norm === 'optional' && NEGATORS.has(group[i - 1]?.norm ?? ''))) return -1;
   // "Login is not mandatory": optional wording, held as an open question rather than an exclusion.
@@ -117,7 +172,7 @@ export function findNegationTokenIndex(
     }
     if (t.norm === 'do' && group[i + 1]?.norm === 'not') return i;
     if (t.norm === 'will' && group[i + 1]?.norm === 'not') return i;
-    if (PREFIX_CUES.has(t.norm) || (t.norm === 'leave' && group[i + 1]?.norm === 'out')) {
+    if (PREFIX_CUES.has(t.norm) || (t.norm === 'leave' && findLeaveOutParticle(group, i) >= 0)) {
       return i;
     }
     if (i <= 2 && exclusionSet.has(t.norm)) {
@@ -164,7 +219,13 @@ function splitEmbeddedNegations(group: Token[]): Token[][] {
     const headNegative = hasNegativeCue(head);
     const tailStartsNegative = isPrefixCueAt(tail, 0);
     const tailStartsPositive = POSITIVE_TAIL_STARTERS.has(tail[0]!.norm);
-    if ((!headNegative && tailStartsNegative) || (headNegative && tailStartsPositive)) {
+    // "A 3-page website, with login not included": the postposed negative predicate belongs to the tail only.
+    // "We need a website, maybe a map": the hedge applies to the map only.
+    const tailStartsUncertain =
+      !UNCERTAIN_LEADS.has(head[0]!.norm) && !head.some((t) => UNCERTAIN_LEADS.has(t.norm)) && UNCERTAIN_LEADS.has(tail[0]!.norm);
+    const tailHasPostposedNegative =
+      !headNegative && ['with', 'and', 'plus'].includes(tail[0]!.norm) && findPostfixCueIndex(tail) >= 0;
+    if ((!headNegative && tailStartsNegative) || (headNegative && tailStartsPositive) || tailHasPostposedNegative || tailStartsUncertain) {
       return [...splitEmbeddedNegations(head), ...splitEmbeddedNegations(tail)];
     }
   }
@@ -319,11 +380,12 @@ export function splitIntoClauses(
     // A question ("Is a map necessary?") is never a commitment, so it is held as unresolved.
     const optional = isOptionalWording(clauseText);
     const costInquiry = COST_INQUIRY_RE.test(clauseText);
-    const uncertain = inquiry || optional || costInquiry || group.some((t) => sets.uncertainSet.has(t.norm));
+    const boundFree = withoutBoundPhrases(group);
+    const uncertain = inquiry || optional || costInquiry || boundFree.some((t) => sets.uncertainSet.has(t.norm));
 
     let phase: 'launch' | 'phase_two' | 'later' = 'launch';
     if (sets.phaseTwoNorms.some((t) => clauseNorm.includes(t))) phase = 'phase_two';
-    else if (group.some((t) => t.norm === 'later')) phase = 'later';
+    else if (boundFree.some((t) => t.norm === 'later')) phase = 'later';
 
     const clauseObj: Clause = {
       text: clauseText,

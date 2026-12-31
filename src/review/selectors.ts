@@ -5,7 +5,7 @@ import {
   isEligibleForFacts,
 } from '../domain/invariants';
 import type { ScopeConflict } from '../domain/invariants';
-import type { Decision, QuestionCategory } from '../domain/types';
+import type { Decision } from '../domain/types';
 import type { ReviewState } from './actions';
 
 export interface DecisionCounts {
@@ -108,55 +108,6 @@ export function selectOpenDecisions(state: ReviewState): Decision[] {
       d.review !== 'dismissed' &&
       (d.finding.kind === 'missing' || d.finding.kind === 'unclear'),
   );
-}
-
-const CATEGORY_RANK: Record<QuestionCategory, number> = {
-  scope: 0,
-  dependencies: 1,
-  timing: 2,
-  acceptance: 3,
-  preferences: 4,
-};
-
-/**
- * Returns visible open questions in user-controlled order (default: fixed Round 2 category sequence
- * scope -> dependencies -> timing -> acceptance -> preferences, then source order).
- * Hidden questions are omitted from the prompt list while their underlying fields remain visibly open.
- */
-export function selectQuestionDecisions(state: ReviewState): Decision[] {
-  const orderedIds = state.questionOrder.length > 0 ? state.questionOrder : state.orderedIds;
-  const seen = new Set<string>();
-  const result: Decision[] = [];
-
-  for (const id of orderedIds) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const d = state.byId[id];
-    if (!d) continue;
-    if (d.review === 'dismissed') continue;
-    if (d.questionHidden) continue;
-    if (d.finding.kind === 'missing' || d.finding.kind === 'unclear') {
-      result.push(d);
-    }
-  }
-
-  // Fallback for any newly added unresolved decision not yet in questionOrder
-  const extras = selectDecisionsInOrder(state)
-    .filter(
-      (d) =>
-        !seen.has(d.id) &&
-        d.review !== 'dismissed' &&
-        !d.questionHidden &&
-        (d.finding.kind === 'missing' || d.finding.kind === 'unclear'),
-    )
-    .sort((a, b) => {
-      const ca = CATEGORY_RANK[a.category];
-      const cb = CATEGORY_RANK[b.category];
-      if (ca !== cb) return ca - cb;
-      return a.sourceOrder - b.sourceOrder;
-    });
-
-  return [...result, ...extras];
 }
 
 export function selectPendingFields(state: ReviewState): string[] {

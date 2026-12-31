@@ -153,6 +153,13 @@ export function normalizeToken(raw: string): string {
 }
 
 /**
+ * Canonical form of a topic subject for comparing subjects across decisions.
+ */
+export function canonicalSubject(subject: string): string {
+  return normalizeToken(subject).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
  * Check calendar validity strictly by components without Date rollover.
  */
 export function isValidCalendarDate(year: number, month: number, day: number): boolean {
