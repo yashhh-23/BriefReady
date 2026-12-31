@@ -110,7 +110,14 @@ export async function readBoundedText(
   const contentLength = response.headers.get('content-length');
   if (contentLength) {
     const n = Number.parseInt(contentLength, 10);
-    if (Number.isFinite(n) && n > maxBytes) return null;
+    if (Number.isFinite(n) && n > maxBytes) {
+      try {
+        await response.body?.cancel();
+      } catch {
+        // ignore cancel errors
+      }
+      return null;
+    }
   }
 
   if (!response.body || typeof response.body.getReader !== 'function') {

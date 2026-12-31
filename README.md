@@ -117,6 +117,8 @@ The router tries enabled providers one at a time in a fixed order: **Groq, then 
 
 The daily cap and provider cooldowns live in process memory (`server/ai/policy.ts`). Each serverless instance counts separately and counters reset on cold start, so they are defense in depth only. Use Vercel WAF rate limiting and provider-side quotas for real limits. No shared store is implemented.
 
+The daily allowance is charged once, right before the first real provider attempt. Requests that only meet provider cooldowns make no provider calls, do not consume allowance, and return a temporary `rate_limited` state (`PROVIDERS_COOLING_DOWN`). If a provider returns claims whose quotes are not verbatim in the source (and no gaps), the router tries the next provider; the browser still re-verifies every quote.
+
 ### Available Scripts
 
 | Command | Description |
