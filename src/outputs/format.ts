@@ -35,7 +35,10 @@ export function formatOutput(state: ReviewState, mode: OutputMode = state.output
 
   const brief = deriveBrief(state);
   const seenQ = new Set<string>();
-  const questions = deriveQuestions(state)
+  const questions = [
+    ...deriveQuestions(state),
+    ...brief.conflictQuestions.map((text) => ({ decisionId: '', category: 'scope' as const, text, hidden: false })),
+  ]
     .map((q) => ({ ...q, text: q.text.trim() }))
     .filter((q) => {
       if (q.text.length === 0) return false;

@@ -1,5 +1,6 @@
 import type { ProviderGap, ProviderName } from '../../../shared/analysis';
 import { normalizeToken } from '../../domain/evidence';
+import { extractQuantitiesAndCurrencies } from '../../domain/invariants';
 import {
   topicKey,
   type Decision,
@@ -15,6 +16,69 @@ function categoryForField(field: string): QuestionCategory {
   if (field === 'acceptance') return 'acceptance';
   if (field === 'design_direction') return 'preferences';
   return 'scope';
+}
+
+const LABEL_PREFIX_RE = /^(?:excluded|budget|item price|phase two expands to|phase two):\s*/;
+const WORD_STOP = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'to', 'for', 'with', 'in', 'on', 'our', 'site']);
+
+function words(norm: string): string[] {
+  return norm.split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !WORD_STOP.has(w));
+}
+
+/**
+ * Corroboration needs the same fact, not a substring match: exact normalized quantities and currencies,
+ * and every substantive word of the AI value must already be in the existing value
+ * ("map" corroborates "map"; "map and Stripe checkout" and "INR 500" vs "INR 50000" do not).
+ */
+function isValueCompatible(incomingNorm: string, existingNorm: string): boolean {
+  const a = incomingNorm.replace(LABEL_PREFIX_RE, '');
+  const b = existingNorm.replace(LABEL_PREFIX_RE, '');
+  if (a === b) return true;
+  const qa = extractQuantitiesAndCurrencies(a);
+  const qb = extractQuantitiesAndCurrencies(b);
+  const sameSet = (x: Set<string>, y: Set<string>) => x.size === y.size && [...x].every((v) => y.has(v));
+  if (!sameSet(qa.quantities, qb.quantities) || !sameSet(qa.currencies, qb.currencies)) return false;
+  const existingWords = new Set(words(b));
+  return words(a).every((w) => existingWords.has(w));
+}
+
+const SCOPE_FIELDS = new Set(['feature', 'deliverable', 'exclusion']);
+const BUDGET_FIELDS = new Set(['budget', 'price']);
+
+function canonicalSubject(subject: string): string {
+  return normalizeToken(subject).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Existing decisions that describe the same thing as an incoming claim (P1-5): same topic, or for scope and budget claims
+ * the same phase with overlapping source evidence, regardless of which field or subject label the provider chose
+ * ("one-page" vs "one-page site", feature "online ordering" vs exclusion "online ordering").
+ */
+function relatedDecisions(
+  existing: readonly Decision[],
+  candidate: { field: string; subject: string; phase: string },
+  span: { revision: number; start: number; end: number },
+  byTopic: Map<string, Decision[]>,
+): Decision[] {
+  const out = new Map<string, Decision>();
+  for (const d of byTopic.get(topicKey(candidate)) ?? []) out.set(d.id, d);
+  const sameFamily = SCOPE_FIELDS.has(candidate.field)
+    ? SCOPE_FIELDS
+    : BUDGET_FIELDS.has(candidate.field)
+      ? BUDGET_FIELDS
+      : null;
+  if (sameFamily) {
+    const subj = canonicalSubject(candidate.subject);
+    for (const d of existing) {
+      if (d.finding.kind === 'missing' || !sameFamily.has(d.finding.topic.field)) continue;
+      if (d.finding.topic.phase !== candidate.phase) continue;
+      const overlaps = d.finding.refs.some(
+        (r) => r.revision === span.revision && r.start < span.end && r.end > span.start,
+      );
+      if (overlaps || canonicalSubject(d.finding.topic.subject) === subj) out.set(d.id, d);
+    }
+  }
+  return [...out.values()];
 }
 
 /**
@@ -57,7 +121,7 @@ export function reconcileHybridSuggestions(args: {
     if (seenIncoming.has(incomingKey)) continue;
     seenIncoming.add(incomingKey);
 
-    const matches = byTopic.get(tKey) ?? [];
+    const matches = relatedDecisions(existingDecisions, candidate, span, byTopic);
     const category = categoryForField(candidate.field);
 
     // Require compatible polarity, value, AND overlapping/identical span for corroboration.
@@ -72,7 +136,7 @@ export function reconcileHybridSuggestions(args: {
       const valB = normalizeToken(
         d.finding.kind === 'confirmed' ? d.finding.value : d.finding.value ?? '',
       );
-      const valCompatible = normVal === valB || valB === `excluded: ${normVal}` || valB.includes(normVal);
+      const valCompatible = isValueCompatible(normVal, valB);
       const spanMatches = d.finding.refs.some(
         (r) => r.revision === span.revision && r.start <= span.end && r.end >= span.start,
       );

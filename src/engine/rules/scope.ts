@@ -1,6 +1,7 @@
 import { normalizeToken } from '../../domain/evidence';
 import type { CandidateFinding, ReviewProfile, Token } from '../../domain/types';
 import type { Clause } from './polarity';
+import { findAssetObjectSpans } from './ownership';
 import { getCompiledProfileSets } from './profileCache';
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -106,9 +107,57 @@ export function extractScopeCandidates(
   const unitSet = sets.unitSet;
   let matchedQuantitySpan: { start: number; end: number } | null = null;
 
+  // Dash ranges ("3-5 pages", "3–5 pages") are normalised exactly like "3 to 5 pages"; the tokenizer reads "3-5" as one token.
+  const dashRangeSpans: Array<{ start: number; end: number }> = [];
+  const numAlt = `\\d+|${Object.keys(NUMBER_WORDS).join('|')}`;
+  const dashRangeRe = new RegExp(`(?<![\\d/-])(${numAlt})\\s*[-\u2010-\u2015\u2212]\\s*(${numAlt})\\s+([A-Za-z]+)`, 'gi');
+  let dm: RegExpExecArray | null;
+  while ((dm = dashRangeRe.exec(clause.text)) !== null) {
+    const unit = normalizeToken(dm[3]!);
+    if (!unitSet.has(unit)) continue;
+    const lo = /^\d+$/.test(dm[1]!) ? Number.parseInt(dm[1]!, 10) : NUMBER_WORDS[normalizeToken(dm[1]!)]!;
+    const hi = /^\d+$/.test(dm[2]!) ? Number.parseInt(dm[2]!, 10) : NUMBER_WORDS[normalizeToken(dm[2]!)]!;
+    const absStart = clause.start + dm.index;
+    const absEnd = absStart + dm[0].length;
+    if (lo > hi) {
+      dashRangeSpans.push({ start: absStart, end: absEnd });
+      candidates.push({
+        topic: { field: 'page_count', subject: 'site', phase: phaseLabel },
+        kind: 'unclear',
+        value: dm[0],
+        reason: `"${dm[0]}" lists the larger number first, so the range cannot be read safely.`,
+        reasonCode: 'QUANTITY_RANGE_REVERSED',
+        refs: [{ revision, start: absStart, end: absEnd }],
+        clauseSpan,
+        category: 'scope',
+        questionTemplate: `How many ${unit} do you want? "${dm[0]}" could not be read as a range.`,
+        sourceOrder: absStart,
+      });
+      continue;
+    }
+    const rangeText = dm[0];
+    dashRangeSpans.push({ start: absStart, end: absEnd });
+    matchedQuantitySpan = { start: absStart, end: absEnd };
+    const isPages = unit.startsWith('page');
+    if (isPages) isSiteRequest = true;
+    candidates.push({
+      topic: { field: isPages ? 'page_count' : 'quantity', subject: isPages ? 'site' : unit, phase: phaseLabel },
+      kind: 'confirmed',
+      scope: 'included',
+      value: clause.phase === 'phase_two' ? `Phase two: ${rangeText}` : rangeText,
+      reason: `Range preserved (${lo}–${hi} ${unit}); never reduced to a fixed count.`,
+      reasonCode: 'QUANTITY_RANGE',
+      explanation: `Preserves the range "${rangeText}" without committing to the upper bound.`,
+      refs: [{ revision, start: absStart, end: absEnd }],
+      category: 'scope',
+      sourceOrder: absStart,
+    });
+  }
+
   for (let i = 0; i < tokens.length; i++) {
     const t0 = tokens[i];
     if (!t0) continue;
+    if (overlapsAny(t0.start, t0.end, dashRangeSpans)) continue;
 
     // Range: "<num> to <num> <unit>"
     const n1 = parseNum(t0);
@@ -220,6 +269,9 @@ export function extractScopeCandidates(
     { re: /\bpng\b/gi, subject: 'format_png', label: 'PNG file', nonSite: true },
   ];
 
+  // Assets the client supplies or already has ("We will provide the logo and photos", "We already have a logo")
+  // are dependencies, not work to create, so they never become deliverables (P1-2).
+  const assetObjectSpans = findAssetObjectSpans(clause.text, clause.start, profile.dictionaries);
   const usedDeliverableRanges: Array<{ start: number; end: number }> = [];
   for (const pat of deliverablePatterns) {
     pat.re.lastIndex = 0;
@@ -228,6 +280,7 @@ export function extractScopeCandidates(
       const start = clause.start + m.index;
       const end = start + m[0].length;
       if (overlapsAny(start, end, usedDeliverableRanges)) continue;
+      if (pat.nonSite && overlapsAny(start, end, assetObjectSpans)) continue;
       // Avoid emitting "site" deliverable inside a page_count phrase like "Build a site with 3 to 5 pages" only if overlapping count
       if (matchedQuantitySpan && start >= matchedQuantitySpan.start && end <= matchedQuantitySpan.end) continue;
       // Avoid emitting "logo" twice when "one SVG logo" matched

@@ -173,4 +173,78 @@ test.describe('Opt-in AI-assisted consent & fallback flow', () => {
     await expect(page.getByTestId('staged-suggestions-card')).toBeVisible();
     await expect(page.getByTestId('staged-suggestions-card')).toContainText('groq');
   });
+  test('P1-10: shows the partial-coverage warning beside active suggestions while Apply is available', async ({ page }) => {
+    await page.route('**/api/analyze', async (route) => {
+      const reqBody = route.request().postDataJSON() as { requestId: string };
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          requestId: reqBody.requestId,
+          schemaVersion: '1.0',
+          status: 'partial',
+          provider: 'groq',
+          candidates: [
+            {
+              field: 'feature',
+              subject: 'map',
+              phase: 'launch',
+              polarity: 'included',
+              value: 'map',
+              segmentId: 0,
+              quote: 'map',
+              question: '',
+            },
+          ],
+          gaps: [],
+          diagnostics: ['PARTIAL_COVERAGE'],
+          partialCoverage: true,
+        }),
+      });
+    });
+
+    await page.goto('/');
+    await page.getByTestId('sample-button').click();
+    await page.getByTestId('mode-assisted').click();
+    await page.getByTestId('analyze-button').click();
+    await page.getByTestId('consent-send-button').click();
+
+    const card = page.getByTestId('staged-suggestions-card');
+    await expect(card).toBeVisible();
+    const warning = card.getByTestId('ai-coverage-warning');
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText('Partial coverage');
+    await expect(card.locator('[data-testid^="apply-suggestion-"]').first()).toBeVisible();
+  });
+
+  test('P1-10 control: a complete response shows no coverage warning', async ({ page }) => {
+    await page.route('**/api/analyze', async (route) => {
+      const reqBody = route.request().postDataJSON() as { requestId: string };
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          requestId: reqBody.requestId,
+          schemaVersion: '1.0',
+          status: 'ok',
+          provider: 'groq',
+          candidates: [
+            { field: 'feature', subject: 'map', phase: 'launch', polarity: 'included', value: 'map', segmentId: 0, quote: 'map', question: '' },
+          ],
+          gaps: [],
+          diagnostics: [],
+          partialCoverage: false,
+        }),
+      });
+    });
+
+    await page.goto('/');
+    await page.getByTestId('sample-button').click();
+    await page.getByTestId('mode-assisted').click();
+    await page.getByTestId('analyze-button').click();
+    await page.getByTestId('consent-send-button').click();
+
+    await expect(page.getByTestId('staged-suggestions-card')).toBeVisible();
+    await expect(page.getByTestId('ai-coverage-warning')).toHaveCount(0);
+  });
 });

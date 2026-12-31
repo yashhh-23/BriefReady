@@ -1,5 +1,7 @@
 # Evaluation & Verification Notes (Hybrid Round 2)
 
+Current totals: 121 Vitest tests in 11 files (`npm test`) and 11 Playwright tests in 4 specs (`npm run test:e2e`).
+
 ## Test Suites
 
 - **Unit — rules, reducer, server router** (`tests/unit/`):
@@ -10,6 +12,7 @@
   - `flow.test.ts` & `score.test.ts`: all 30 synthetic `BR-01`–`BR-30` fixtures.
   - `evidence.test.ts`: P0 mid-clause & contraction negation, profile staleness (`Website → General`), asset deadline vs project objective, and equipment rental Razorpay demo.
   - `hybrid.test.ts`: quote anchoring, wrong segment / fabricated quote / ambiguous duplicate / negated polarity rejection, conditional downgrade, provenance merging without duplication, concurrent edit preservation, and stale async run discarding.
+  - `qa_blockers.test.ts` (10), `qa_round2_p0.test.ts` (22), `qa_round2_p1.test.ts` (30), `qa_round2_p2.test.ts` (9): exact QA-report inputs with paired positive and negative controls, asserted through analysis, bulk confirm, and formatted output. The P2 tests pass a fixed `today` for deterministic past-date checks.
 - **Playwright E2E** (`tests/e2e/`):
   - `journey.spec.ts`: 3-view café flow, blocked checklist before approval, exact clipboard copy, stale guard & cancel recovery.
   - `recovery.spec.ts`: denied clipboard fallback, empty/invisible & >10,000 code-point rejection, lossless cancel on New request.

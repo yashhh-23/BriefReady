@@ -1,8 +1,10 @@
 import {
+  findScopeConflicts,
   isEligibleForChecklist,
   isEligibleForExclusions,
   isEligibleForFacts,
 } from '../domain/invariants';
+import type { ScopeConflict } from '../domain/invariants';
 import type { Decision, QuestionCategory } from '../domain/types';
 import type { ReviewState } from './actions';
 
@@ -22,6 +24,21 @@ export function selectDecisionsInOrder(state: ReviewState): Decision[] {
     .filter((d): d is Decision => Boolean(d));
 }
 
+/** Subjects that are both included and excluded in the same phase across any fields (P1-6). */
+export function selectScopeConflicts(state: ReviewState): ScopeConflict[] {
+  if (state.analyzedSource === null) return [];
+  return findScopeConflicts(selectDecisionsInOrder(state));
+}
+
+function conflictedIds(state: ReviewState): Set<string> {
+  return new Set(selectScopeConflicts(state).flatMap((c) => c.decisionIds));
+}
+
+export function describeScopeConflict(conflict: ScopeConflict): string {
+  const phase = conflict.phase === 'phase_two' ? 'phase two' : conflict.phase === 'later' ? 'a later phase' : 'launch';
+  return `"${conflict.subject}" is listed as both included and out of scope for ${phase}. Which is correct?`;
+}
+
 export function selectDecisionCounts(state: ReviewState): DecisionCounts {
   const list = selectDecisionsInOrder(state);
   let pending = 0;
@@ -32,6 +49,7 @@ export function selectDecisionCounts(state: ReviewState): DecisionCounts {
   let checklistCount = 0;
 
   const source = state.analyzedSource ?? '';
+  const conflicted = conflictedIds(state);
 
   for (const d of list) {
     if (d.review === 'pending') pending++;
@@ -41,10 +59,10 @@ export function selectDecisionCounts(state: ReviewState): DecisionCounts {
     if (d.review !== 'dismissed' && (d.finding.kind === 'missing' || d.finding.kind === 'unclear')) {
       openUnresolved++;
     }
-    if (isEligibleForExclusions(d, source, state.revision, state.isStale)) {
+    if (!conflicted.has(d.id) && isEligibleForExclusions(d, source, state.revision, state.isStale)) {
       excludedConfirmed++;
     }
-    if (isEligibleForChecklist(d, source, state.revision, state.isStale)) {
+    if (!conflicted.has(d.id) && isEligibleForChecklist(d, source, state.revision, state.isStale)) {
       checklistCount++;
     }
   }
@@ -62,15 +80,17 @@ export function selectDecisionCounts(state: ReviewState): DecisionCounts {
 
 export function selectChecklistDecisions(state: ReviewState): Decision[] {
   if (state.analyzedSource === null || state.isStale) return [];
-  return selectDecisionsInOrder(state).filter((d) =>
-    isEligibleForChecklist(d, state.analyzedSource!, state.revision, state.isStale),
+  const conflicted = conflictedIds(state);
+  return selectDecisionsInOrder(state).filter(
+    (d) => !conflicted.has(d.id) && isEligibleForChecklist(d, state.analyzedSource!, state.revision, state.isStale),
   );
 }
 
 export function selectExclusionDecisions(state: ReviewState): Decision[] {
   if (state.analyzedSource === null || state.isStale) return [];
-  return selectDecisionsInOrder(state).filter((d) =>
-    isEligibleForExclusions(d, state.analyzedSource!, state.revision, state.isStale),
+  const conflicted = conflictedIds(state);
+  return selectDecisionsInOrder(state).filter(
+    (d) => !conflicted.has(d.id) && isEligibleForExclusions(d, state.analyzedSource!, state.revision, state.isStale),
   );
 }
 
@@ -160,6 +180,10 @@ export { describeSuggestionDiff, type SuggestionDiffSummary } from '../engine/hy
 export function formatTopicLabel(decision: Decision): string {
   const { field, subject } = decision.finding.topic;
   if (field === 'ownership') return `${subject} provider`;
+  // Relative timing keeps the client's own words so the brief shows what was said ("launch date (stated: "by Friday")").
+  if (field === 'date' && decision.finding.kind === 'unclear' && decision.finding.reasonCode === 'RELATIVE_TIMING_PHRASE') {
+    return `${subject === 'launch' ? 'launch' : subject} date (stated: "${decision.finding.value ?? ''}")`;
+  }
   if (field === 'date' && subject === 'launch') return 'launch date';
   if (field === 'date' && subject === 'delivery') return 'delivery date';
   if (field === 'date') return `${subject} date`;
@@ -186,4 +210,14 @@ export function getDisplayWording(decision: Decision): string {
     return decision.finding.value ?? decision.finding.reason;
   }
   return decision.finding.reason;
+}
+
+const PHASE_TEXT_RE = /\b(?:phase\s*(?:two|2|ii)|second\s+phase|future\s+phase|next\s+phase|v2|version\s*2|after\s+launch|post[- ]launch)\b/i;
+
+/** Wording with its phase made visible ("login (phase two)") so a later-phase item never reads as a launch item (P1-7). */
+export function getPhasedWording(decision: Decision, wording: string): string {
+  const phase = decision.finding.topic.phase;
+  if (phase === 'phase_two' && !PHASE_TEXT_RE.test(wording)) return `${wording} (phase two)`;
+  if (phase === 'later' && !/\blater\b/i.test(wording)) return `${wording} (later)`;
+  return wording;
 }

@@ -2,6 +2,7 @@ import { buildSourceSegments, type ProviderCandidate, type SourceSegment } from 
 import { getEnclosingClause, normalizeToken } from '../../domain/evidence';
 import { isGroundedInRefs } from '../../domain/invariants';
 import type { Span } from '../../domain/types';
+import { classifySpanPolarity } from '../rules/polarity';
 
 export interface AnchoredCandidate {
   candidate: ProviderCandidate;
@@ -19,12 +20,13 @@ export interface RejectedCandidate {
     | 'QUOTE_NOT_FOUND'
     | 'AMBIGUOUS_DUPLICATE_QUOTE'
     | 'POLARITY_CONFLICT_NEGATED'
+    | 'NO_NEGATIVE_EVIDENCE'
     | 'UNSUPPORTED_QUOTE_VALUE'
     | 'SLICE_MISMATCH';
 }
 
-const NEGATION_CLAUSE_RE =
-  /\b(no|not|without|exclude|excluding|skip|omit|avoid|never|don['\u2019]t|doesn['\u2019]t|didn['\u2019]t|won['\u2019]t|can['\u2019]t|cannot|do\s+not|will\s+not)\b/i;
+const PHASE_WORDING_RE =
+  /\b(phase\s*(?:two|2|ii)|second\s+phase|next\s+phase|later|future|afterwards?|after\s+launch|post[- ]launch|v2|version\s*2|follow[- ]up)\b/i;
 const CONDITIONAL_OR_UNCERTAIN_RE =
   /\b(if|unless|maybe|perhaps|possibly|might|could|later|tbd|consider|depending)\b/i;
 const NOT_ONLY_IDIOM_RE = /\bnot\s+only\b[\s\S]*\bbut\s+also\b/i;
@@ -99,7 +101,12 @@ export function anchorProviderCandidates(
 
     // B03 fix: verify the quoted span ACTUALLY supports the proposed value & subject!
     // Never accept an invented feature ("Stripe checkout") anchored to an unrelated quote ("map").
-    const valueGrounded = isGroundedInRefs(candidate.value, source, [span]);
+    const valueGrounded = isGroundedInRefs(
+      candidate.value,
+      source,
+      [span],
+      `${candidate.field} ${candidate.subject.replace(/_/g, ' ')}`,
+    );
     const subjectGrounded =
       candidate.subject === 'scope_item' ||
       candidate.subject === 'project' ||
@@ -107,16 +114,43 @@ export function anchorProviderCandidates(
       candidate.subject === 'currency' ||
       isGroundedInRefs(candidate.subject.replace(/_/g, ' '), source, [span, clauseSpan]);
 
-    if (!valueGrounded || !subjectGrounded) {
+    // A phase other than launch needs wording in the source that actually places the item in that phase.
+    const phaseGrounded = candidate.phase === 'launch' || PHASE_WORDING_RE.test(clauseNorm);
+
+    if (!valueGrounded || !subjectGrounded || !phaseGrounded) {
       rejected.push({ candidate, reasonCode: 'UNSUPPORTED_QUOTE_VALUE' });
       continue;
+    }
+
+    // An exclusion claim needs actual negative wording in its own sub-clause (P1-6). The same cue rules as the local
+    // engine decide, so "Build a website with a map." can never yield an excluded "map".
+    if (candidate.polarity === 'excluded' || candidate.field === 'exclusion') {
+      if (candidate.polarity !== 'excluded' || classifySpanPolarity(source, span) !== 'excluded') {
+        rejected.push({ candidate, reasonCode: 'NO_NEGATIVE_EVIDENCE' });
+        continue;
+      }
     }
 
     if (candidate.polarity === 'included') {
       const isIdiom = NOT_ONLY_IDIOM_RE.test(clauseNorm);
       const isFlex = FLEXIBLE_RE.test(clauseNorm);
-      if (!isIdiom && !isFlex && NEGATION_CLAUSE_RE.test(clauseNorm)) {
+      // Same cue rules as the local engine, applied to the sub-clause that holds the quote:
+      // "out of scope", "excluded", "except", "leave out", "is not required" and trailing "no X" reject
+      // an included claim, while "not out of scope" does not.
+      const spanPolarity = isIdiom || isFlex ? 'included' : classifySpanPolarity(source, span);
+      if (spanPolarity === 'excluded') {
         rejected.push({ candidate, reasonCode: 'POLARITY_CONFLICT_NEGATED' });
+        continue;
+      }
+      if (spanPolarity === 'inquiry') {
+        anchored.push({
+          candidate: { ...candidate, polarity: 'unclear' },
+          span,
+          clauseSpan,
+          enclosingText: clause.text,
+          downgraded: true,
+          downgradeReason: 'Downgraded to unclear because the quote appears in a question, not a commitment.',
+        });
         continue;
       }
       if (CONDITIONAL_OR_UNCERTAIN_RE.test(clauseNorm)) {

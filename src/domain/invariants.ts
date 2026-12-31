@@ -14,52 +14,80 @@ function significantTokens(text: string): string[] {
     .filter((tok) => tok.length >= 2 && !GROUNDING_STOPWORDS.has(tok));
 }
 
-/**
- * Verify that an edited or split wording shares meaningful evidence grounding with
- * at least one attached source quote (B05).
- * Prevents "one-page site" edited to "Payment gateway" or split into "Online payments"
- * from silently inheriting client-quote confirmation.
- */
-export function isGroundedInRefs(value: string, source: string, refs: readonly Span[]): boolean {
-  const valueTokens = significantTokens(value);
-  if (valueTokens.length === 0) return true;
+const NUMBER_WORD_VALUES: Record<string, string> = {
+  one: '1', single: '1', two: '2', three: '3', four: '4', five: '5',
+  six: '6', seven: '7', eight: '8', nine: '9', ten: '10', twelve: '12',
+};
+const SCALE_MULTIPLIERS: Record<string, number> = {
+  k: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, million: 1e6,
+  lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, crore: 1e7, crores: 1e7, cr: 1e7,
+};
+const CURRENCY_ALIASES: Record<string, string> = { '₹': 'inr', inr: 'inr', $: 'usd', usd: 'usd', '€': 'eur', eur: 'eur', '£': 'gbp', gbp: 'gbp' };
+const CURRENCY_CODES = new Set(['inr', 'usd', 'eur', 'gbp', 'aud', 'cad', 'jpy', 'sgd', 'aed']);
 
+/**
+ * Exact normalized quantities and currencies in a piece of text. "1,50,000", "150000", and "1.5 lakh"
+ * all normalize to 150000; "three" normalizes to 3; "₹" and "INR" both normalize to inr.
+ */
+export function extractQuantitiesAndCurrencies(text: string): { quantities: Set<string>; currencies: Set<string> } {
+  const quantities = new Set<string>();
+  const currencies = new Set<string>();
+  const lower = text.toLowerCase();
+  for (const m of lower.matchAll(/(\d[\d,]*(?:\.\d+)?)(?:[\s\u2009\u202f]*(lakhs?|lacs?|crores?|cr|thousand|million|mn|k|m)(?![a-z0-9]))?/g)) {
+    const base = Number.parseFloat(m[1]!.replace(/,/g, ''));
+    if (!Number.isFinite(base)) continue;
+    const mult = m[2] ? SCALE_MULTIPLIERS[m[2]] ?? 1 : 1;
+    quantities.add(String(Math.round(base * mult * 1e6) / 1e6));
+  }
+  for (const m of lower.matchAll(/\b(one|single|two|three|four|five|six|seven|eight|nine|ten|twelve)\b/g)) {
+    quantities.add(NUMBER_WORD_VALUES[m[1]!]!);
+  }
+  for (const m of lower.matchAll(/[₹$€£]|\b[a-z]{3}\b/g)) {
+    const key = CURRENCY_ALIASES[m[0]] ?? (CURRENCY_CODES.has(m[0]) ? m[0] : undefined);
+    if (key) currencies.add(key);
+  }
+  return { quantities, currencies };
+}
+
+function isNumericWord(tok: string): boolean {
+  return /^\d+$/.test(tok) || tok in NUMBER_WORD_VALUES || tok in SCALE_MULTIPLIERS || CURRENCY_CODES.has(tok);
+}
+
+/**
+ * Verify that an edited, split, or AI-proposed wording is fully supported by the attached source quote (B05, P0-4).
+ * - Every exact normalized quantity and currency in the value must appear in the quote.
+ * - Every substantive word in the value must relate to the quote (or to `allowedText`, e.g. the engine's
+ *   own original wording or the field/subject labels). A value that merely contains the whole quote plus
+ *   extra unsupported words ("one-page site with Stripe checkout") is NOT grounded.
+ */
+export function isGroundedInRefs(value: string, source: string, refs: readonly Span[], allowedText = ''): boolean {
   const refTexts = refs.map((r) => normalizeToken(sliceSpan(source, r))).join(' ');
+  const valueQty = extractQuantitiesAndCurrencies(value);
+  const valueTokens = significantTokens(value).filter((tok) => !isNumericWord(tok));
+  if (valueTokens.length === 0 && valueQty.quantities.size === 0 && valueQty.currencies.size === 0) return true;
   if (refTexts.trim().length === 0) return false;
 
-  // Allow numeric word equivalence ("one" <-> "1", "three" <-> "3", etc.)
-  const numMap: Record<string, string> = {
-    one: '1', two: '2', three: '3', four: '4', five: '5',
-    six: '6', seven: '7', eight: '8', nine: '9', ten: '10',
-  };
-  const expand = (s: string) => {
-    const out = new Set(significantTokens(s));
-    for (const tok of Array.from(out)) {
-      if (numMap[tok]) out.add(numMap[tok]!);
-      for (const [word, digit] of Object.entries(numMap)) {
-        if (tok === digit) out.add(word);
-      }
-    }
-    return out;
-  };
+  const support = `${refTexts} ${normalizeToken(allowedText)}`;
+  const supportQty = extractQuantitiesAndCurrencies(support);
+  for (const q of valueQty.quantities) if (!supportQty.quantities.has(q)) return false;
+  for (const c of valueQty.currencies) if (!supportQty.currencies.has(c)) return false;
 
-  const refTokenSet = expand(refTexts);
-  const refNormCompact = refTexts.replace(/\s+/g, '');
-  const valNorm = normalizeToken(value).trim();
-
-  // Direct substring of the quote is always grounded.
-  if (refTexts.includes(valNorm) || valNorm.includes(refTexts.trim())) return true;
-  if (refNormCompact.includes(valNorm.replace(/\s+/g, ''))) return true;
-
-  // Every meaningful content token in value must relate to the quote (prefix/stem match >= 3 chars).
+  const supportTokens = new Set(significantTokens(support));
   return valueTokens.every((vt) => {
-    if (refTokenSet.has(vt)) return true;
-    const alt = numMap[vt];
-    if (alt && refTokenSet.has(alt)) return true;
-    return Array.from(refTokenSet).some(
-      (rt) => (vt.length >= 3 && rt.startsWith(vt.slice(0, 4))) || (rt.length >= 3 && vt.startsWith(rt.slice(0, 4))),
-    );
+    if (supportTokens.has(vt)) return true;
+    return Array.from(supportTokens).some((rt) => sharesStem(vt, rt));
   });
+}
+
+/** Plural and simple inflection tolerance ("photos" vs "photo", "pages" vs "page"); never prefix-only matches; stems under 3 letters are kept whole. */
+function sharesStem(a: string, b: string): boolean {
+  const stem = (w: string) => {
+    const stripped = w.replace(/(ing|es|s|ed)$/, '');
+    return stripped.length >= 3 ? stripped : w;
+  };
+  const sa = stem(a);
+  const sb = stem(b);
+  return sa.length >= 3 && sa === sb;
 }
 
 /**
@@ -208,4 +236,43 @@ export function isEligibleForFacts(
     field === 'design_direction' ||
     field === 'note_fact'
   );
+}
+
+const CONFLICT_FIELDS = new Set(['feature', 'deliverable', 'exclusion', 'page_scope', 'manual_task']);
+const NON_SUBJECTS = new Set(['manual', 'project', 'scope item', 'optional item']);
+
+export interface ScopeConflict {
+  subject: string;
+  phase: string;
+  decisionIds: string[];
+}
+
+function conflictSubject(decision: Decision): string {
+  return normalizeToken(decision.finding.topic.subject).replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Cross-field conflict check (P1-6): the same subject in the same phase must never be both included and excluded,
+ * whichever field each decision uses ("feature: map" and "exclusion: map"). Dismissed decisions do not count.
+ * Used after every applied suggestion and again when outputs are derived, so no path can export both.
+ */
+export function findScopeConflicts(decisions: readonly Decision[]): ScopeConflict[] {
+  const groups = new Map<string, { subject: string; phase: string; included: string[]; excluded: string[] }>();
+  for (const d of decisions) {
+    if (d.review === 'dismissed' || d.finding.kind !== 'confirmed') continue;
+    if (!CONFLICT_FIELDS.has(d.finding.topic.field)) continue;
+    const subject = conflictSubject(d);
+    if (NON_SUBJECTS.has(subject)) continue;
+    const key = `${subject}|${d.finding.topic.phase}`;
+    const g = groups.get(key) ?? { subject, phase: d.finding.topic.phase, included: [], excluded: [] };
+    (d.finding.scope === 'excluded' ? g.excluded : g.included).push(d.id);
+    groups.set(key, g);
+  }
+  const out: ScopeConflict[] = [];
+  for (const g of groups.values()) {
+    if (g.included.length > 0 && g.excluded.length > 0) {
+      out.push({ subject: g.subject, phase: g.phase, decisionIds: [...g.included, ...g.excluded] });
+    }
+  }
+  return out;
 }

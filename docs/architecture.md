@@ -31,3 +31,11 @@ Enforced via ESLint `no-restricted-imports` in `eslint.config.js`:
 - `src/domain/` imports no UI, adapters, profiles, engine, review, or outputs.
 - `src/review/` and `src/outputs/` remain independent from React and browser adapters.
 - `src/features/` dispatches commands and renders selectors (no raw profile JSON or rule internals).
+
+## Operating Notes
+
+- **Modes:** Local only never calls the network. AI-assisted sends the pasted message to `/api/analyze` after per-review consent.
+- **Local development of the endpoint:** plain `vite` has no `/api/analyze` route. Use `npx vercel dev` with a `.env.local` built from `.env.example`.
+- **Environment variable names:** `GROQ_API_KEY`, `GROQ_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `ALLOWED_ORIGIN`, `DAILY_AI_REQUEST_CAP` (loaded in `server/ai/config.ts`).
+- **Quota limitation:** `server/ai/policy.ts` keeps the daily counter and provider cooldowns in process memory. Serverless instances do not share them and cold starts reset them, so the cap is approximate (up to the cap per warm instance). Real limits belong in Vercel WAF rate limiting and provider quotas. A shared store (Redis or Vercel KV) is not implemented.
+- **Past-date warning:** `analyzeRequest` accepts an optional `today` so the `PAST_DATE` diagnostic is deterministic in tests. It defaults to the current date.
