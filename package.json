@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "perf": "vitest run -c vitest.perf.config.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
