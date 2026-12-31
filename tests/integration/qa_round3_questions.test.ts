@@ -107,4 +107,39 @@ describe('F4: grouped client question is the unit of hide, restore, edit and reo
     expect(clip(s, 'combined')).not.toMatch(/Should launch use|Which date applies/);
     expect(deriveQuestions(s).map((q) => q.text)).toEqual(['What will you check before approving it?', 'Which version is correct?']);
   });
+
+  const texts = (s: ReviewState) => deriveQuestions(s).map((q) => q.text);
+  const DATE_GAP = 'Which date should the site go live?';
+  const ACCEPT = 'What will you check before approving it?';
+
+  it('moves a gap question past a conflict group in the middle of the list', () => {
+    let s = analyzeToState(MAP);
+    const qs = deriveQuestions(s);
+    const mapId = qs.find((x) => x.text === MAP_Q)!.id;
+    const acceptId = qs.find((x) => x.text === ACCEPT)!.id;
+    s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: mapId, direction: 'down' });
+    expect(texts(s)).toEqual([DATE_GAP, MAP_Q, ACCEPT]);
+    s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: acceptId, direction: 'up' });
+    expect(texts(s)).toEqual([DATE_GAP, ACCEPT, MAP_Q]);
+    s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: acceptId, direction: 'up' });
+    expect(texts(s)).toEqual([ACCEPT, DATE_GAP, MAP_Q]);
+    s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: acceptId, direction: 'down' });
+    expect(texts(s)).toEqual([DATE_GAP, ACCEPT, MAP_Q]);
+    expect(clip(s).match(/includes and excludes/g)).toHaveLength(1);
+  });
+
+  it('keeps the moved order across hide and restore of the conflict group in the middle', () => {
+    let s = analyzeToState(MAP);
+    const mapId = deriveQuestions(s).find((x) => x.text === MAP_Q)!.id;
+    s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: mapId, direction: 'down' });
+    expect(texts(s)).toEqual([DATE_GAP, MAP_Q, ACCEPT]);
+
+    s = run(s, { type: 'HIDE_QUESTION', sessionId: 1, decisionId: mapId, hidden: true });
+    expect(texts(s)).toEqual([DATE_GAP, ACCEPT]);
+    expect(clip(s)).not.toContain('includes and excludes');
+
+    s = run(s, { type: 'HIDE_QUESTION', sessionId: 1, decisionId: mapId, hidden: false });
+    expect(texts(s)).toEqual([DATE_GAP, MAP_Q, ACCEPT]);
+    expect(clip(s)).toBe(['Questions for the client', `1. ${DATE_GAP}`, `2. ${MAP_Q}`, `3. ${ACCEPT}`].join('\n'));
+  });
 });

@@ -25,8 +25,24 @@ function parseNum(tok: Token): number | null {
   return w !== undefined ? w : null;
 }
 
-const POSSESSION_OBJECT_RE =
-  /\b(?:we|i)\s+(?:(?:do\s*n['\u2019]?t|do\s+not|don['\u2019]t|dont|never)\s+(?:currently\s+|yet\s+)?(?:have|own|got)|(?:already\s+)?(?:have|own|got|['\u2019]ve(?:\s+got)?)(?:\s+already)?|have\s+no)\s+(?:an?\s+|the\s+|our\s+|my\s+|any\s+|existing\s+|current\s+|proper\s+)*(one[- ]page\s+(?:web)?site|single[- ]page\s+(?:web)?site|landing\s+page|portfolio\s+site|website|site|brochure|poster|flyer)\b/gi;
+const SITE_OBJECT =
+  'one[- ]page\\s+(?:web)?site|single[- ]page\\s+(?:web)?site|landing\\s+page|portfolio\\s+site|website|site|brochure|poster|flyer';
+const POSSESSION_PREFIX =
+  "(?:(?:do\\s*n['\\u2019]?t|do\\s+not|don['\\u2019]t|dont|never)\\s+(?:currently\\s+|yet\\s+)?(?:have|own|got)|(?:already\\s+)?(?:have|own|got|['\\u2019]ve(?:\\s+got)?)(?:\\s+already)?|have\\s+no)";
+const POSSESSION_DETERMINERS = '(?:an?\\s+|the\\s+|our\\s+|my\\s+|any\\s+|existing\\s+|current\\s+|proper\\s+)*';
+const POSSESSION_OBJECT_RE = new RegExp(
+  `\\b(?:we|i)\\s+${POSSESSION_PREFIX}\\s+${POSSESSION_DETERMINERS}(${SITE_OBJECT})\\b`,
+  'gi',
+);
+/**
+ * Negated possession of any object ("We don't have a blog", "we have no login"): up to three words,
+ * ended by a conjunction or preposition so "We don't have a blog and need a site" keeps the request intact.
+ */
+const ABSENT_WORD = "(?!(?:and|or|but|so|to|for|because|yet|since|with|that|which|if|then|also|please|now|anymore)\\b)[a-z][a-z'-]*";
+const ABSENT_OBJECT_RE = new RegExp(
+  `\\b(?:we|i)\\s+(?:(?:do\\s*n['\\u2019]?t|do\\s+not|don['\\u2019]t|dont|never)\\s+(?:currently\\s+|yet\\s+)?(?:have|own|got)|have\\s+no)\\s+${POSSESSION_DETERMINERS}(${ABSENT_WORD}(?:\\s+${ABSENT_WORD}){0,2})`,
+  'gi',
+);
 
 export interface PossessionSpan {
   start: number;
@@ -43,15 +59,20 @@ export interface PossessionSpan {
  */
 export function findPossessionSpans(text: string, offset: number): PossessionSpan[] {
   const out: PossessionSpan[] = [];
-  POSSESSION_OBJECT_RE.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = POSSESSION_OBJECT_RE.exec(text)) !== null) {
-    out.push({
-      start: offset + m.index,
-      end: offset + m.index + m[0].length,
-      object: normalizeToken(m[1]!).replace(/\s+/g, ' '),
-      absent: isNegatedPossession(m[0]),
-    });
+  for (const re of [POSSESSION_OBJECT_RE, ABSENT_OBJECT_RE]) {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const start = offset + m.index;
+      const end = start + m[0].length;
+      if (out.some((o) => start < o.end && end > o.start)) continue;
+      out.push({
+        start,
+        end,
+        object: normalizeToken(m[1]!).replace(/\s+/g, ' '),
+        absent: isNegatedPossession(m[0]),
+      });
+    }
   }
   return out;
 }
@@ -355,6 +376,8 @@ export function extractScopeCandidates(
       const end = start + m[0].length;
       if (overlapsAny(start, end, usedFeatureRanges)) continue;
       if (overlapsAny(start, end, usedDeliverableRanges)) continue;
+      // "We don't have a blog": the client lacks it, which is not a request for it.
+      if (overlapsAny(start, end, possessionSpans.filter((p) => p.absent))) continue;
       usedFeatureRanges.push({ start, end });
 
       if (canonical === 'menu') hasMenu = true;

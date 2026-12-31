@@ -81,6 +81,11 @@ function withoutBoundPhrases(group: Token[]): Token[] {
       i += 2;
       continue;
     }
+    // "not after 15 May", "not beyond June": same bound without "than".
+    if (t.norm === 'not' && ['after', 'beyond'].includes(group[i + 1]?.norm ?? '')) {
+      i += 1;
+      continue;
+    }
     out.push(t);
   }
   return out;

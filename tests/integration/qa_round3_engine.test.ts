@@ -123,6 +123,40 @@ describe('F3: current circumstances are not scope', () => {
   });
 });
 
+describe('F3 follow-up: negated possession of non-site objects', () => {
+  it.each(['blog', 'shop', 'login'])('"We don\'t have a %s. We need a website." keeps the missing item out of scope and exclusions', (noun) => {
+    const r = runBrief(`We don't have a ${noun}. We need a website.`);
+    expect(r.sec['Confirmed scope']).toBe('- website\n');
+    expect(r.sec['Out of scope']).toBeUndefined();
+  });
+
+  it('"We don\'t have a logo. Please design one." requests the logo with no stray open item', () => {
+    const r = runBrief("We don't have a logo. Please design one.");
+    expect(r.sec['Confirmed scope']).toBe('- logo\n');
+    expect(r.questions).not.toMatch(/What should be built/);
+    expect(r.checklist).toMatch(/\[ \] logo/);
+  });
+
+  it('control: asking for the blog after lacking it still requests the blog', () => {
+    const r = runBrief("We don't have a blog. Please add a blog.");
+    expect(r.sec['Confirmed scope']).toContain('blog');
+  });
+});
+
+describe('F7 follow-up: "not after" is a date bound, not an exclusion', () => {
+  it('"Complete not after 15 May 2027." keeps the website in scope and the date', () => {
+    const r = runBrief('Build a website. Complete not after 15 May 2027.');
+    expect(r.sec['Confirmed scope']).toContain('website');
+    expect(r.sec['Out of scope']).toBeUndefined();
+    expect(r.brief).toContain('15 May 2027');
+  });
+
+  it('control: a plain "No map" is still excluded', () => {
+    const r = runBrief('Build a website. No map.');
+    expect(r.sec['Out of scope']).toMatch(/map/);
+  });
+});
+
 describe('F5: amounts keep period, unit, and tax qualifiers', () => {
   it.each([
     ['Build a website. Budget ₹2,500 per month.', 'Budget: ₹2,500 per month'],
