@@ -1,5 +1,5 @@
 import { isValidSpan, normalizeToken, sliceSpan } from '../domain/evidence';
-import { isGroundedInRefs } from '../domain/invariants';
+import { extractQuantitiesAndCurrencies, isGroundedInRefs } from '../domain/invariants';
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
 
@@ -67,6 +67,13 @@ function decisionValueText(d: Decision): string {
         ? d.finding.value ?? ''
         : d.finding.reason)
   );
+}
+
+/** The engine's own wording for a decision (never the reviewer's edit), used as extra grounding for label words. */
+function originalWording(d: Decision): string {
+  if (d.finding.kind === 'confirmed') return `${d.finding.value} ${d.finding.topic.field} ${d.finding.topic.subject.replace(/_/g, ' ')}`;
+  if (d.finding.kind === 'unclear') return d.finding.value ?? '';
+  return '';
 }
 
 export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewState {
@@ -345,7 +352,12 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         let unsupportedEdit = false;
         if (
           findingToAdd.kind === 'confirmed' &&
-          !isGroundedInRefs(findingToAdd.value, state.analyzedSource, findingToAdd.refs)
+          !isGroundedInRefs(
+            findingToAdd.value,
+            state.analyzedSource,
+            findingToAdd.refs,
+            `${findingToAdd.topic.field} ${findingToAdd.topic.subject.replace(/_/g, ' ')}`,
+          )
         ) {
           findingToAdd = {
             kind: 'unclear',
@@ -657,7 +669,12 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
 
       let unsupportedEdit = false;
       if (state.analyzedSource !== null && decision.finding.kind !== 'missing') {
-        unsupportedEdit = !isGroundedInRefs(trimmed, state.analyzedSource, decision.finding.refs);
+        unsupportedEdit = !isGroundedInRefs(
+          trimmed,
+          state.analyzedSource,
+          decision.finding.refs,
+          originalWording(decision),
+        );
       }
 
       const updated: Decision = {
@@ -830,7 +847,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         const id = `d-${state.revision}-sp${nextSeq}`;
         const unsupportedEdit =
           state.analyzedSource !== null
-            ? !isGroundedInRefs(part, state.analyzedSource, target.finding.refs)
+            ? !isGroundedInRefs(part, state.analyzedSource, target.finding.refs, originalWording(target))
             : false;
         if (unsupportedEdit) anyUnsupported = true;
 
@@ -901,11 +918,17 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         secondary.finding.kind !== 'confirmed' ||
         primary.finding.scope === secondary.finding.scope;
 
-      if (!sameKind || !sameField || !sameSubject || !samePhase || !samePolarity) {
+      // Exact normalized quantities and currencies must agree, so "3 pages" never absorbs "5 pages".
+      const qa = extractQuantitiesAndCurrencies(decisionValueText(primary));
+      const qb = extractQuantitiesAndCurrencies(decisionValueText(secondary));
+      const sameSet = (x: Set<string>, y: Set<string>) => x.size === y.size && [...x].every((v) => y.has(v));
+      const sameFigures = sameSet(qa.quantities, qb.quantities) && sameSet(qa.currencies, qb.currencies);
+
+      if (!sameKind || !sameField || !sameSubject || !samePhase || !samePolarity || !sameFigures) {
         return {
           ...state,
           announcement:
-            'Merge blocked: only compatible duplicate items with matching topic, phase, and polarity can be merged. Exclusions cannot be merged into included tasks.',
+            'Merge blocked: only compatible duplicate items with matching topic, phase, polarity, and amounts can be merged. Exclusions cannot be merged into included tasks.',
         };
       }
 

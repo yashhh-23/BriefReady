@@ -23,29 +23,136 @@ const FULL_DATE_RE =
 const ISO_DATE_RE = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
 const SLASH_DATE_RE = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g;
 
-// Full numeric token supporting ungrouped (50000), western (1,250,000), and Indian (1,50,000) grouping (B01 & H11).
-const NUM_PATTERN = String.raw`(?:\d{1,3}(?:,\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)(?:\s*[kKmM])?`;
+// Scale words that may follow an amount. Matched as part of the amount so "1.5 lakh" is never read as "1.5".
+const SCALE_WORDS = String.raw`lakhs?|lacs?|crores?|cr|thousand|million|mn|k|m`;
+// Full numeric token supporting ungrouped (50000), western (1,250,000), Indian (1,50,000) grouping,
+// decimals, and an optional scale word. A comma or decimal point followed by a digit can never end the match.
+const NUM_PATTERN = String.raw`(?:\d{1,3}(?:,\d{2,3})*(?:\.\d+)?|\d+(?:\.\d+)?)(?:\s*(?:${SCALE_WORDS})(?![A-Za-z0-9]))?`;
 const CURRENCY_CODE = String.raw`INR|USD|EUR|GBP|AUD|CAD|JPY|SGD|AED`;
 const CURRENCY_SYM = String.raw`₹|\$|€|£`;
 const QUALIFIER = String.raw`up\s+to|under|around|about|max(?:imum)?|at\s+most`;
+const DASHES = '\\-\u2010-\u2015\u2212';
+// Boundary after an amount: end, whitespace, punctuation, or a range dash. Never a digit, or "," / "." before a digit.
+const AMOUNT_END = String.raw`(?=$|[\s.,;:!?)${DASHES}])(?![.,]\d)(?!\s*(?:billion|bn|trillion|tn|thousand|lakhs?|lacs?|crores?|cr|million|mn)(?![A-Za-z0-9]))`;
+const AMOUNT_START = String.raw`(?<=^|[\s(,;:${DASHES}])`;
 
-// Prefix currency: "up to INR 20,000", "INR 50000", "$5000", "₹1,50,000", "USD 4.50"
+// Prefix currency: "up to INR 20,000", "INR 50000", "$5000", "₹1,50,000", "₹1.5 lakh", "USD 4.50"
 const PREFIX_CURRENCY_RE = new RegExp(
-  String.raw`(?:(?<=^|[\s(,;:])(?:(${QUALIFIER})\s+)?(?:(${CURRENCY_CODE})\s*|(${CURRENCY_SYM})\s*)(${NUM_PATTERN}))(?=$|[\s.,;:!?)])`,
+  String.raw`${AMOUNT_START}(?:(${QUALIFIER})\s+)?(?:(${CURRENCY_CODE})\s*|(${CURRENCY_SYM})\s*)(${NUM_PATTERN})${AMOUNT_END}`,
   'gi',
 );
 
 // Suffix currency: "1,50,000 INR", "up to 50000 INR", "20k USD"
 const SUFFIX_CURRENCY_RE = new RegExp(
-  String.raw`(?:(?<=^|[\s(,;:])(?:(${QUALIFIER})\s+)?(${NUM_PATTERN})\s*(${CURRENCY_CODE}))(?=$|[\s.,;:!?)])`,
+  String.raw`${AMOUNT_START}(?:(${QUALIFIER})\s+)?(${NUM_PATTERN})\s*(${CURRENCY_CODE})${AMOUNT_END}`,
   'gi',
 );
 
 // Budget without currency: "Budget 20k", "Budget is 50,000", "Budget 1,50,000"
 const BUDGET_NO_CURRENCY_RE = new RegExp(
-  String.raw`\bbudget\s+(?:is\s+)?(?:(${QUALIFIER})\s+)?(${NUM_PATTERN})(?=$|[\s.,;:!?)])`,
+  String.raw`\bbudget\s+(?:is\s+)?(?:(${QUALIFIER})\s+)?(${NUM_PATTERN})${AMOUNT_END}`,
   'gi',
 );
+
+// Currency marker followed by a number that none of the strict patterns could read (e.g. "₹1.5 billion", "INR 5x").
+const UNPARSEABLE_MONEY_RE = new RegExp(
+  String.raw`${AMOUNT_START}(?:(?:${CURRENCY_CODE})\s*|(?:${CURRENCY_SYM})\s*)\d[\d,.]*(?:\s*[A-Za-z]+)?`,
+  'gi',
+);
+
+// Connector between two amounts of a range: hyphen, en/em dash, "to", "and" (thin spaces count as \s).
+const RANGE_CONNECTOR_RE = new RegExp(String.raw`^\s*(?:[${DASHES}]|to|and)\s*`, 'i');
+const BARE_AMOUNT_RE = new RegExp(String.raw`^(${NUM_PATTERN})${AMOUNT_END}`, 'i');
+const BETWEEN_BEFORE_RE = /\bbetween\s+$/i;
+
+const SCALE_MULTIPLIERS: Record<string, number> = {
+  k: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, million: 1e6,
+  lakh: 1e5, lakhs: 1e5, lac: 1e5, lacs: 1e5, crore: 1e7, crores: 1e7, cr: 1e7,
+};
+
+/** Numeric value of an amount token such as "1,50,000", "₹1.5 lakh" digits, "20k". Null when unreadable. */
+export function parseAmountValue(token: string): number | null {
+  const m = /^(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z]*)$/.exec(token.trim());
+  if (!m) return null;
+  const n = Number.parseFloat(m[1]!.replace(/,/g, ''));
+  if (!Number.isFinite(n)) return null;
+  const scale = m[2]!.toLowerCase();
+  if (scale === '') return n;
+  const mult = SCALE_MULTIPLIERS[scale];
+  return mult === undefined ? null : n * mult;
+}
+
+interface MoneyPhrase {
+  start: number;
+  end: number;
+  text: string;
+  parseable: boolean;
+}
+
+/**
+ * Find whole monetary phrases (amount, scale word, comparator, and both range endpoints)
+ * so that atomic numbers are never extracted from inside them.
+ */
+export function findMoneyPhrases(text: string): MoneyPhrase[] {
+  interface Endpoint { start: number; end: number; num: string }
+  const endpoints: Endpoint[] = [];
+  for (const [re, numGroup] of [[PREFIX_CURRENCY_RE, 4], [SUFFIX_CURRENCY_RE, 2]] as const) {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      endpoints.push({ start: m.index, end: m.index + m[0].length, num: m[numGroup]! });
+    }
+  }
+  endpoints.sort((a, b) => a.start - b.start || b.end - a.end);
+
+  const phrases: MoneyPhrase[] = [];
+  let cursor = 0;
+  for (let i = 0; i < endpoints.length; i++) {
+    const first = endpoints[i]!;
+    if (first.start < cursor) continue;
+    let end = first.end;
+    let start = first.start;
+    let nums = [first.num];
+
+    const rest = text.slice(end);
+    const conn = RANGE_CONNECTOR_RE.exec(rest);
+    if (conn) {
+      const afterConn = end + conn[0].length;
+      const next = endpoints.find((e) => e.start === afterConn);
+      if (next) {
+        end = next.end;
+        nums = [first.num, next.num];
+        cursor = next.end;
+      } else {
+        // "INR 40,000 - 60,000": second endpoint inherits the currency of the first
+        const bare = BARE_AMOUNT_RE.exec(text.slice(afterConn));
+        if (bare) {
+          end = afterConn + bare[1]!.length;
+          nums = [first.num, bare[1]!];
+        }
+      }
+    }
+    const between = BETWEEN_BEFORE_RE.exec(text.slice(0, start));
+    if (between && nums.length === 2) start = between.index;
+
+    const values = nums.map(parseAmountValue);
+    let parseable = values.every((v) => v !== null);
+    if (parseable && values.length === 2 && (values[0] as number) > (values[1] as number)) parseable = false;
+    phrases.push({ start, end, text: text.slice(start, end), parseable });
+    cursor = Math.max(cursor, end);
+  }
+
+  // Anything money-like that the strict patterns skipped must be clarified, never silently shortened.
+  UNPARSEABLE_MONEY_RE.lastIndex = 0;
+  let um: RegExpExecArray | null;
+  while ((um = UNPARSEABLE_MONEY_RE.exec(text)) !== null) {
+    const s = um.index;
+    const e = s + um[0].length;
+    if (phrases.some((p) => s < p.end && e > p.start)) continue;
+    phrases.push({ start: s, end: e, text: um[0].trim().replace(/[.,;:]+$/, ''), parseable: false });
+  }
+  return phrases.sort((a, b) => a.start - b.start);
+}
 
 const FESTIVAL_TERMS = ['diwali', 'christmas', 'easter', 'eid', 'holi', 'new year', 'black friday'];
 
@@ -244,14 +351,30 @@ export function extractTimeAndCostCandidates(
 
   const isItemPriceContext = /\bprice\b|\bcost\s+per\b|\beach\b/i.test(clause.text) && !/\bbudget\b|\bwebsite\s+costs\b|\bsite\s+costs\b/i.test(clause.text);
 
-  // 6a. Prefix currency amounts ("INR 50000", "up to INR 20,000", "$5000", "₹1,50,000", "USD 4.50")
-  PREFIX_CURRENCY_RE.lastIndex = 0;
-  while ((m = PREFIX_CURRENCY_RE.exec(clause.text)) !== null) {
-    const matchedText = m[0].trim();
-    const start = clause.start + m.index;
-    const end = start + matchedText.length;
+  // 6. Whole monetary phrases ("INR 50000", "₹1.5 lakh", "₹30,000–₹50,000", "₹20k-₹30k", "1,50,000 INR").
+  // The full phrase is matched first so no atomic number inside it is extracted on its own.
+  const moneyPhrases = findMoneyPhrases(clause.text);
+  for (const phrase of moneyPhrases) {
+    const start = clause.start + phrase.start;
+    const end = clause.start + phrase.end;
     if (overlapsAny(start, end, usedRanges)) continue;
     usedRanges.push({ start, end });
+
+    if (!phrase.parseable) {
+      candidates.push({
+        topic: { field: 'budget', subject: 'amount', phase: 'launch' },
+        kind: 'unclear',
+        value: phrase.text,
+        reason: `The amount "${phrase.text}" could not be read safely. Ask for the exact figure instead of guessing.`,
+        reasonCode: 'UNPARSEABLE_AMOUNT',
+        refs: [{ revision, start, end }],
+        clauseSpan,
+        category: 'scope',
+        questionTemplate: `What exact amount and currency did you mean by "${phrase.text}"?`,
+        sourceOrder: start,
+      });
+      continue;
+    }
 
     const isBudget = !isItemPriceContext;
     candidates.push({
@@ -262,47 +385,14 @@ export function extractTimeAndCostCandidates(
       },
       kind: 'confirmed',
       scope: 'included',
-      value: isBudget ? `Budget: ${matchedText}` : `Item price: ${matchedText}`,
+      value: isBudget ? `Budget: ${phrase.text}` : `Item price: ${phrase.text}`,
       reason: isBudget
         ? 'Preserves full amount, currency, and comparison qualifier without inventing an exact fee.'
         : 'Item display price kept separate from the project budget.',
       reasonCode: isBudget ? 'BUDGET_WITH_CURRENCY' : 'ITEM_PRICE',
       explanation: isBudget
-        ? `Preserved verbatim as "${matchedText}".`
-        : `Treated as content price "${matchedText}", not the project budget.`,
-      refs: [{ revision, start, end }],
-      clauseSpan,
-      category: 'scope',
-      sourceOrder: start,
-    });
-  }
-
-  // 6b. Suffix currency amounts ("1,50,000 INR", "up to 50000 INR", "20k USD")
-  SUFFIX_CURRENCY_RE.lastIndex = 0;
-  while ((m = SUFFIX_CURRENCY_RE.exec(clause.text)) !== null) {
-    const matchedText = m[0].trim();
-    const start = clause.start + m.index;
-    const end = start + matchedText.length;
-    if (overlapsAny(start, end, usedRanges)) continue;
-    usedRanges.push({ start, end });
-
-    const isBudget = !isItemPriceContext;
-    candidates.push({
-      topic: {
-        field: isBudget ? 'budget' : 'price',
-        subject: isBudget ? 'project' : 'item_price',
-        phase: 'launch',
-      },
-      kind: 'confirmed',
-      scope: 'included',
-      value: isBudget ? `Budget: ${matchedText}` : `Item price: ${matchedText}`,
-      reason: isBudget
-        ? 'Preserves full amount, currency, and comparison qualifier without inventing an exact fee.'
-        : 'Item display price kept separate from the project budget.',
-      reasonCode: isBudget ? 'BUDGET_WITH_CURRENCY' : 'ITEM_PRICE',
-      explanation: isBudget
-        ? `Preserved verbatim as "${matchedText}".`
-        : `Treated as content price "${matchedText}", not the project budget.`,
+        ? `Preserved verbatim as "${phrase.text}".`
+        : `Treated as content price "${phrase.text}", not the project budget.`,
       refs: [{ revision, start, end }],
       clauseSpan,
       category: 'scope',

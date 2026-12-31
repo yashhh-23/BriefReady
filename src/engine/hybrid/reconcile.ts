@@ -1,5 +1,6 @@
 import type { ProviderGap, ProviderName } from '../../../shared/analysis';
 import { normalizeToken } from '../../domain/evidence';
+import { extractQuantitiesAndCurrencies } from '../../domain/invariants';
 import {
   topicKey,
   type Decision,
@@ -15,6 +16,30 @@ function categoryForField(field: string): QuestionCategory {
   if (field === 'acceptance') return 'acceptance';
   if (field === 'design_direction') return 'preferences';
   return 'scope';
+}
+
+const LABEL_PREFIX_RE = /^(?:excluded|budget|item price|phase two expands to|phase two):\s*/;
+const WORD_STOP = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'to', 'for', 'with', 'in', 'on', 'our', 'site']);
+
+function words(norm: string): string[] {
+  return norm.split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !WORD_STOP.has(w));
+}
+
+/**
+ * Corroboration needs the same fact, not a substring match: exact normalized quantities and currencies,
+ * and every substantive word of the AI value must already be in the existing value
+ * ("map" corroborates "map"; "map and Stripe checkout" and "INR 500" vs "INR 50000" do not).
+ */
+function isValueCompatible(incomingNorm: string, existingNorm: string): boolean {
+  const a = incomingNorm.replace(LABEL_PREFIX_RE, '');
+  const b = existingNorm.replace(LABEL_PREFIX_RE, '');
+  if (a === b) return true;
+  const qa = extractQuantitiesAndCurrencies(a);
+  const qb = extractQuantitiesAndCurrencies(b);
+  const sameSet = (x: Set<string>, y: Set<string>) => x.size === y.size && [...x].every((v) => y.has(v));
+  if (!sameSet(qa.quantities, qb.quantities) || !sameSet(qa.currencies, qb.currencies)) return false;
+  const existingWords = new Set(words(b));
+  return words(a).every((w) => existingWords.has(w));
 }
 
 /**
@@ -72,7 +97,7 @@ export function reconcileHybridSuggestions(args: {
       const valB = normalizeToken(
         d.finding.kind === 'confirmed' ? d.finding.value : d.finding.value ?? '',
       );
-      const valCompatible = normVal === valB || valB === `excluded: ${normVal}` || valB.includes(normVal);
+      const valCompatible = isValueCompatible(normVal, valB);
       const spanMatches = d.finding.refs.some(
         (r) => r.revision === span.revision && r.start <= span.end && r.end >= span.start,
       );
