@@ -1,0 +1,237 @@
+export const MAX_SOURCE_CODE_POINTS = 10_000;
+
+export type ProfileId = 'general' | 'website';
+
+export type AnalysisMode = 'local' | 'assisted';
+
+export type ProviderId = 'local' | 'groq' | 'gemini' | 'openrouter';
+
+export type QuestionCategory =
+  | 'scope'
+  | 'dependencies'
+  | 'timing'
+  | 'acceptance'
+  | 'preferences';
+
+/**
+ * Half-open UTF-16 code unit range [start, end) into an immutable source revision.
+ */
+export interface Span {
+  revision: number;
+  start: number;
+  end: number;
+}
+
+export interface Topic {
+  field: string;
+  subject: string;
+  phase: string;
+}
+
+export type ScopePolarity = 'included' | 'excluded';
+
+export type Finding =
+  | {
+      kind: 'missing';
+      topic: Topic;
+      reason: string;
+      reasonCode: string;
+    }
+  | {
+      kind: 'unclear';
+      topic: Topic;
+      refs: [Span, ...Span[]];
+      reason: string;
+      reasonCode: string;
+      value?: string;
+      questionTemplate?: string;
+    }
+  | {
+      kind: 'confirmed';
+      topic: Topic;
+      refs: [Span, ...Span[]];
+      scope: ScopePolarity;
+      value: string;
+      reasonCode: string;
+      explanation?: string;
+    };
+
+export type ReviewStatus = 'pending' | 'accepted' | 'dismissed';
+
+export interface Decision {
+  id: string;
+  finding: Finding;
+  review: ReviewStatus;
+  note?: string;
+  /** Optional user override for the wording shown in brief/checklist outputs. */
+  editedValue?: string;
+  /** Optional user override for the client question prompt. */
+  questionOverride?: string;
+  /** If true, hide the question prompt only; the unresolved field stays visibly open. */
+  questionHidden?: boolean;
+  /** Optional manual flag marking competing quotes as disputed. */
+  disputed?: boolean;
+  /** Source order index (first ref start offset or profile order fallback). */
+  sourceOrder: number;
+  /** Category for Round 2 fixed question ordering. */
+  category: QuestionCategory;
+  /** Stable identifier for merging/splitting provenance. */
+  origin: 'auto' | 'manual' | 'split' | 'merged' | 'disputed';
+  /** Which engine/provider(s) proposed or corroborated this finding. */
+  provenance?: ProviderId[];
+  /** Optional wider clause span providing qualifying context around a narrow focus ref. */
+  clauseSpan?: Span;
+}
+
+export interface StagedSuggestion {
+  id: string;
+  provider: Exclude<ProviderId, 'local'>;
+  action: 'add' | 'corroborate' | 'flag_unclear' | 'add_gap';
+  /** Decision ID this suggestion relates to when corroborating or disagreeing. */
+  targetDecisionId?: string;
+  /** Version/snapshot wording at staging time so applying never overwrites concurrent human edits. */
+  targetValueSnapshot?: string;
+  finding: Finding;
+  category: QuestionCategory;
+  quote: string;
+  reason: string;
+  questionTemplate?: string;
+  clauseSpan?: Span;
+  selected: boolean;
+}
+
+export interface AiRunBanner {
+  status: 'idle' | 'pending' | 'ready' | 'fallback_local' | 'unavailable' | 'rate_limited' | 'policy_blocked';
+  provider: Exclude<ProviderId, 'local'> | null;
+  message: string | null;
+  reasonCode?: string;
+}
+
+export interface SentenceSegment {
+  text: string;
+  start: number;
+  end: number;
+  lineIndex: number;
+}
+
+export interface Token {
+  raw: string;
+  norm: string;
+  start: number;
+  end: number;
+  sentenceIndex: number;
+}
+
+export interface SegmenterAdapter {
+  readonly kind: 'intl' | 'fallback';
+  segmentSentences(line: string, baseOffset: number, lineIndex: number): SentenceSegment[];
+}
+
+export interface Diagnostic {
+  code: string;
+  severity: 'info' | 'warning';
+  message: string;
+  span?: Span;
+}
+
+export interface UnclassifiedSentence {
+  span: Span;
+  text: string;
+}
+
+export interface ProfileField {
+  topicKey: string;
+  field: string;
+  subject: string;
+  phase: string;
+  label: string;
+  category: QuestionCategory;
+  question: string;
+  missingReason: string;
+  requiredWhen: 'always' | 'site_request' | 'has_menu' | 'has_copy' | 'has_photos' | 'has_assets' | 'deliverable_known';
+  skipIfTopics?: string[];
+  skipIfExcluded?: string[];
+  skipIfSinglePage?: boolean;
+  order: number;
+}
+
+export interface ProfileDictionaries {
+  requestVerbs: string[];
+  exclusionTerms: string[];
+  contrastTerms: string[];
+  conditionalTerms: string[];
+  uncertainTerms: string[];
+  vagueAdjectives: string[];
+  relativeTimeTerms: string[];
+  flexibleTimeTerms: string[];
+  singlePageTerms: string[];
+  siteIndicatorTerms: string[];
+  nonSiteIndicatorTerms: string[];
+  knownFeatures: Record<string, string>;
+  assetTerms: Record<string, string>;
+  units: string[];
+  currencies: string[];
+  phaseTwoTerms: string[];
+  launchTerms: string[];
+  abbreviations: string[];
+  nonEnglishHints: string[];
+  promptInjectionHints: string[];
+  speakerLabels: string[];
+  acceptanceTerms: string[];
+}
+
+export interface ReviewProfile {
+  id: ProfileId;
+  version: string;
+  name: string;
+  description: string;
+  fields: ProfileField[];
+  dictionaries: ProfileDictionaries;
+}
+
+export interface CandidateFinding {
+  topic: Topic;
+  kind: 'confirmed' | 'unclear';
+  scope?: ScopePolarity;
+  value: string;
+  reason: string;
+  reasonCode: string;
+  explanation?: string;
+  refs: [Span, ...Span[]];
+  clauseSpan?: Span;
+  category: QuestionCategory;
+  questionTemplate?: string;
+  sourceOrder: number;
+  provenance?: ProviderId[];
+}
+
+export interface AnalysisResult {
+  revision: number;
+  profileId: ProfileId;
+  profileVersion: string;
+  suggestedProfile: ProfileId;
+  sourceLengthCodePoints: number;
+  sourceLengthUtf16: number;
+  segmenterKind: 'intl' | 'fallback';
+  decisions: Decision[];
+  unclassified: UnclassifiedSentence[];
+  diagnostics: Diagnostic[];
+  truncatedMatches: boolean;
+  durationMs: number;
+}
+
+export type OutputMode = 'brief' | 'checklist' | 'questions' | 'combined';
+
+export interface InvariantViolation {
+  code: string;
+  decisionId?: string;
+  message: string;
+}
+
+export function topicKey(topic: Topic): string {
+  return `${topic.field}|${topic.subject}|${topic.phase}`;
+}
+
+export function isSameSpan(a: Span, b: Span): boolean {
+  return a.revision === b.revision && a.start === b.start && a.end === b.end;
+}
