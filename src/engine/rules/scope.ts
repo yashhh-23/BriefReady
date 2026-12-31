@@ -1,0 +1,320 @@
+import { normalizeToken } from '../../domain/evidence';
+import type { CandidateFinding, ReviewProfile, Token } from '../../domain/types';
+import type { Clause } from './polarity';
+import { getCompiledProfileSets } from './profileCache';
+
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  twelve: 12,
+  single: 1,
+};
+
+function parseNum(tok: Token): number | null {
+  if (/^\d+$/.test(tok.raw)) return Number.parseInt(tok.raw, 10);
+  const w = NUMBER_WORDS[tok.norm];
+  return w !== undefined ? w : null;
+}
+
+/**
+ * Extract deliverables, named features, literal markup, single-page hints,
+ * quantity ranges/ceilings/counts, and vague subjective adjectives.
+ */
+export function extractScopeCandidates(
+  clause: Clause,
+  profile: ReviewProfile,
+  revision: number,
+  skipUntrusted: boolean,
+): {
+  candidates: CandidateFinding[];
+  isSinglePage: boolean;
+  isSiteRequest: boolean;
+  isNonSiteRequest: boolean;
+  hasMenu: boolean;
+  hasCopy: boolean;
+  hasPhotos: boolean;
+} {
+  const candidates: CandidateFinding[] = [];
+  const sets = getCompiledProfileSets(profile);
+  const tokens = clause.tokens;
+  const clauseNorm = normalizeToken(clause.text);
+  const phaseLabel = clause.phase === 'phase_two' ? 'phase_two' : 'launch';
+  const clauseSpan = { revision, start: clause.start, end: clause.end };
+
+  let isSinglePage = sets.singlePageNorms.some((t) => clauseNorm.includes(t));
+  let isSiteRequest = sets.siteIndicatorNorms.some((t) => clauseNorm.includes(t));
+  let isNonSiteRequest = sets.nonSiteIndicatorRegexes.some((entry) => entry.re.test(clauseNorm));
+  let hasMenu = false;
+  let hasCopy = false;
+  let hasPhotos = false;
+
+  if (skipUntrusted || clause.speakerPrefix) {
+    return { candidates, isSinglePage, isSiteRequest, isNonSiteRequest, hasMenu, hasCopy, hasPhotos };
+  }
+
+  // 1. Vague subjective adjectives (e.g. "modern", "nice") -> always unclear needing reference
+  for (const tok of tokens) {
+    if (sets.vagueSet.has(tok.norm)) {
+      candidates.push({
+        topic: { field: 'design_direction', subject: 'design', phase: 'launch' },
+        kind: 'unclear',
+        value: tok.raw,
+        reason: `"${tok.raw}" is subjective and needs a concrete reference or example before design begins.`,
+        reasonCode: 'VAGUE_STYLE_ADJECTIVE',
+        refs: [{ revision, start: tok.start, end: tok.end }],
+        clauseSpan,
+        category: 'preferences',
+        questionTemplate: 'Which website best shows the style you have in mind?',
+        sourceOrder: tok.start,
+      });
+    }
+  }
+
+  // If clause is excluded, conditional, or uncertain, polarity rule already owns it —
+  // do NOT emit positive deliverables or features from it!
+  if (clause.polarity === 'excluded' || clause.conditional || clause.uncertain) {
+    return { candidates, isSinglePage, isSiteRequest, isNonSiteRequest, hasMenu, hasCopy, hasPhotos };
+  }
+
+  // 2. Literal HTML-like markup (e.g. <b>SALE</b>) — safely preserved as literal text requirement
+  for (const tok of tokens) {
+    if (tok.raw.startsWith('<') && tok.raw.includes('>')) {
+      candidates.push({
+        topic: { field: 'feature', subject: `literal_${tok.norm}`, phase: phaseLabel },
+        kind: 'confirmed',
+        scope: 'included',
+        value: `Display literal text ${tok.raw}`,
+        reason: 'Literal markup text requested; render strictly as escaped plain text.',
+        reasonCode: 'LITERAL_TEXT_REQUIREMENT',
+        explanation: 'Treated as literal display text — never interpreted as HTML.',
+        refs: [{ revision, start: tok.start, end: tok.end }],
+        category: 'scope',
+        sourceOrder: tok.start,
+      });
+    }
+  }
+
+  // 3. Quantity rules: ranges ("3 to 5 pages"), ceilings ("up to 5 pages"), exact counts ("three pages", "five pages")
+  const unitSet = sets.unitSet;
+  let matchedQuantitySpan: { start: number; end: number } | null = null;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const t0 = tokens[i];
+    if (!t0) continue;
+
+    // Range: "<num> to <num> <unit>"
+    const n1 = parseNum(t0);
+    const tTo = tokens[i + 1];
+    const t2 = tokens[i + 2];
+    const tUnit = tokens[i + 3];
+    if (n1 !== null && tTo && (tTo.norm === 'to' || tTo.raw === '-') && t2 && tUnit && unitSet.has(tUnit.norm)) {
+      const n2 = parseNum(t2);
+      if (n2 !== null) {
+        const rangeText = sliceRange(clause, t0.start, tUnit.end);
+        matchedQuantitySpan = { start: t0.start, end: tUnit.end };
+        const isPages = tUnit.norm.startsWith('page');
+        if (isPages) isSiteRequest = true;
+        candidates.push({
+          topic: {
+            field: isPages ? 'page_count' : 'quantity',
+            subject: isPages ? 'site' : tUnit.norm,
+            phase: phaseLabel,
+          },
+          kind: 'confirmed',
+          scope: 'included',
+          value: clause.phase === 'phase_two' ? `Phase two: ${rangeText}` : rangeText,
+          reason: `Range preserved (${n1}–${n2} ${tUnit.norm}); never reduced to a fixed count.`,
+          reasonCode: 'QUANTITY_RANGE',
+          explanation: `Preserves the range "${rangeText}" without committing to the upper bound.`,
+          refs: [{ revision, start: t0.start, end: tUnit.end }],
+          category: 'scope',
+          sourceOrder: t0.start,
+        });
+        i += 3;
+        continue;
+      }
+    }
+
+    // Ceiling: "up to <num> <unit>"
+    if (t0.norm === 'up' && tokens[i + 1]?.norm === 'to' && tokens[i + 2] && tokens[i + 3]) {
+      const tn = tokens[i + 2]!;
+      const tu = tokens[i + 3]!;
+      if (parseNum(tn) !== null && unitSet.has(tu.norm)) {
+        const ceilText = sliceRange(clause, t0.start, tu.end);
+        matchedQuantitySpan = { start: t0.start, end: tu.end };
+        const isPages = tu.norm.startsWith('page');
+        if (isPages) isSiteRequest = true;
+        candidates.push({
+          topic: {
+            field: isPages ? 'page_count' : 'quantity',
+            subject: isPages ? 'site' : tu.norm,
+            phase: phaseLabel,
+          },
+          kind: 'confirmed',
+          scope: 'included',
+          value: clause.phase === 'phase_two' ? `Phase two: ${ceilText}` : ceilText,
+          reason: `Maximum ceiling preserved ("${ceilText}"); not an exact commitment.`,
+          reasonCode: 'QUANTITY_CEILING',
+          explanation: `Upper bound preserved as "${ceilText}".`,
+          refs: [{ revision, start: t0.start, end: tu.end }],
+          category: 'scope',
+          sourceOrder: t0.start,
+        });
+        i += 3;
+        continue;
+      }
+    }
+
+    // Single count + unit: "three pages", "five pages", "one SVG logo"
+    const tNext = tokens[i + 1];
+    if (n1 !== null && tNext && unitSet.has(tNext.norm)) {
+      const countText = sliceRange(clause, t0.start, tNext.end);
+      matchedQuantitySpan = { start: t0.start, end: tNext.end };
+      const isPages = tNext.norm.startsWith('page');
+      if (isPages) {
+        isSiteRequest = true;
+        if (n1 === 1) isSinglePage = true;
+        const refStart = clause.phase === 'phase_two' ? clause.start : t0.start;
+        const refEnd = clause.phase === 'phase_two' ? clause.end : tNext.end;
+        const val = clause.phase === 'phase_two' ? `Phase two expands to ${countText}` : `${countText} (${phaseLabel})`;
+        candidates.push({
+          topic: { field: 'page_count', subject: 'site', phase: phaseLabel },
+          kind: 'confirmed',
+          scope: 'included',
+          value: val,
+          reason: `Page count bound to ${phaseLabel === 'phase_two' ? 'phase two' : 'launch'} scope.`,
+          reasonCode: 'PAGE_COUNT',
+          explanation: `Scoped to ${phaseLabel === 'phase_two' ? 'phase two' : 'launch'} so separate phases never merge or sum.`,
+          refs: [{ revision, start: refStart, end: refEnd }],
+          category: 'scope',
+          sourceOrder: refStart,
+        });
+      }
+    }
+  }
+
+  // 4. Primary deliverables (one-page site, landing page, portfolio site, menu page, logo, brochure, SVG/PNG files)
+  const deliverablePatterns: Array<{ re: RegExp; subject: string; label: string; isSite?: boolean; single?: boolean; nonSite?: boolean }> = [
+    { re: /\bone[- ]page\s+(?:web)?site\b/gi, subject: 'site', label: 'one-page site', isSite: true, single: true },
+    { re: /\bsingle[- ]page\s+(?:web)?site\b/gi, subject: 'site', label: 'single-page site', isSite: true, single: true },
+    { re: /\blanding\s+page\b/gi, subject: 'site', label: 'landing page', isSite: true, single: true },
+    { re: /\bportfolio\s+site\b/gi, subject: 'site', label: 'portfolio site', isSite: true },
+    { re: /\bmenu\s+page\b/gi, subject: 'menu_page', label: 'menu page', isSite: true },
+    { re: /\bfaq\s+page\b/gi, subject: 'faq_page', label: 'FAQ page', isSite: true },
+    { re: /\bwebsite\b/gi, subject: 'site', label: 'website', isSite: true },
+    { re: /\bsite\b/gi, subject: 'site', label: 'site', isSite: true },
+    { re: /\bone\s+svg\s+logo\b/gi, subject: 'logo', label: 'one SVG logo', nonSite: true },
+    { re: /\blogo\b/gi, subject: 'logo', label: 'logo', nonSite: true },
+    { re: /\bbrochure\b/gi, subject: 'brochure', label: 'brochure', nonSite: true },
+    { re: /\bposter\b/gi, subject: 'poster', label: 'poster', nonSite: true },
+    { re: /\bflyer\b/gi, subject: 'flyer', label: 'flyer', nonSite: true },
+    { re: /\bsvg\b/gi, subject: 'format_svg', label: 'SVG file', nonSite: true },
+    { re: /\bpng\b/gi, subject: 'format_png', label: 'PNG file', nonSite: true },
+  ];
+
+  const usedDeliverableRanges: Array<{ start: number; end: number }> = [];
+  for (const pat of deliverablePatterns) {
+    pat.re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = pat.re.exec(clause.text)) !== null) {
+      const start = clause.start + m.index;
+      const end = start + m[0].length;
+      if (overlapsAny(start, end, usedDeliverableRanges)) continue;
+      // Avoid emitting "site" deliverable inside a page_count phrase like "Build a site with 3 to 5 pages" only if overlapping count
+      if (matchedQuantitySpan && start >= matchedQuantitySpan.start && end <= matchedQuantitySpan.end) continue;
+      // Avoid emitting "logo" twice when "one SVG logo" matched
+      usedDeliverableRanges.push({ start, end });
+      if (pat.isSite) isSiteRequest = true;
+      if (pat.single) isSinglePage = true;
+      if (pat.nonSite) isNonSiteRequest = true;
+      if (pat.subject === 'menu_page') hasMenu = true;
+
+      // Avoid emitting "site" deliverable when a sentence says "Launch the site on 29 February" without request verb?
+      // Still useful as confirmed deliverable reference for BR-13!
+      candidates.push({
+        topic: {
+          field: 'deliverable',
+          subject: pat.subject,
+          phase: phaseLabel,
+        },
+        kind: 'confirmed',
+        scope: 'included',
+        value: m[0],
+        reason: `Deliverable phrase identified in clause.`,
+        reasonCode: 'DELIVERABLE_MATCH',
+        explanation: `Exact quote "${m[0]}" names a deliverable in ${phaseLabel === 'phase_two' ? 'phase two' : 'launch'} scope.`,
+        refs: [{ revision, start, end }],
+        category: 'scope',
+        sourceOrder: start,
+      });
+    }
+  }
+
+  // 5. Known features (menu, map, booking form, contact form, etc.) — pre-compiled longest match first
+  const usedFeatureRanges: Array<{ start: number; end: number }> = [];
+  for (const { canonical, re } of sets.knownFeatureRegexes) {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(clause.text)) !== null) {
+      const start = clause.start + m.index;
+      const end = start + m[0].length;
+      if (overlapsAny(start, end, usedFeatureRanges)) continue;
+      if (overlapsAny(start, end, usedDeliverableRanges)) continue;
+      usedFeatureRanges.push({ start, end });
+
+      if (canonical === 'menu') hasMenu = true;
+
+      candidates.push({
+        topic: {
+          field: 'feature',
+          subject: canonical,
+          phase: phaseLabel,
+        },
+        kind: 'confirmed',
+        scope: 'included',
+        value: canonical,
+        reason: clause.idiomNotOnly
+          ? 'Recognised "not only … but also …" idiom; kept included rather than excluded.'
+          : 'Named feature extracted from request clause.',
+        reasonCode: clause.idiomNotOnly ? 'IDIOM_NOT_ONLY_INCLUDED' : 'FEATURE_MATCH',
+        explanation: clause.idiomNotOnly
+          ? `Kept "${canonical}" included because of the "not only … but also" idiom — please verify.`
+          : `Exact quote "${m[0]}" names a requested feature.`,
+        refs: [{ revision, start, end }],
+        clauseSpan,
+        category: 'scope',
+        sourceOrder: start,
+      });
+    }
+  }
+
+  // Track assets mentioned for downstream gap checks (does NOT settle ownership!).
+  if (/\bcopy\b/i.test(clause.text)) hasCopy = true;
+  if (/\bphotos?\b/i.test(clause.text)) hasPhotos = true;
+
+  return {
+    candidates,
+    isSinglePage,
+    isSiteRequest,
+    isNonSiteRequest,
+    hasMenu,
+    hasCopy,
+    hasPhotos,
+  };
+}
+
+function sliceRange(clause: Clause, absStart: number, absEnd: number): string {
+  return clause.text.slice(absStart - clause.start, absEnd - clause.start);
+}
+
+function overlapsAny(start: number, end: number, ranges: Array<{ start: number; end: number }>): boolean {
+  return ranges.some((r) => start < r.end && end > r.start);
+}

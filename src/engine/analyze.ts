@@ -1,0 +1,299 @@
+import { normalizeToken, validateSourceInput } from '../domain/evidence';
+import type {
+  AnalysisResult,
+  CandidateFinding,
+  Diagnostic,
+  ProfileId,
+  ReviewProfile,
+  SegmenterAdapter,
+  UnclassifiedSentence,
+} from '../domain/types';
+import { classifyToDecisions } from './classify';
+import { detectMissingGaps } from './gaps';
+import { groupCandidates } from './group';
+import { extractOwnershipCandidates } from './rules/ownership';
+import { splitIntoClauses } from './rules/polarity';
+import { extractScopeCandidates } from './rules/scope';
+import { extractTimeAndCostCandidates } from './rules/time';
+import { segmentSource } from './segment';
+import { tokenizeSentence } from './tokenize';
+
+export const MAX_AUTO_CANDIDATES = 400;
+
+export interface AnalyzeOptions {
+  source: string;
+  revision: number;
+  profile: ReviewProfile;
+  segmenter: SegmenterAdapter;
+  nextId?: () => string;
+}
+
+export interface CollectedAnalysis {
+  candidates: CandidateFinding[];
+  unclassified: UnclassifiedSentence[];
+  diagnostics: Diagnostic[];
+  truncatedMatches: boolean;
+  isSinglePage: boolean;
+  isSiteRequest: boolean;
+  isNonSiteRequest: boolean;
+  hasMenu: boolean;
+  hasCopy: boolean;
+  hasPhotos: boolean;
+  hasPromptInjection: boolean;
+  totalNonEnglishHits: number;
+  hasSpeakerLabels: boolean;
+  sourceLengthCodePoints: number;
+  sourceLengthUtf16: number;
+  segmenterKind: 'intl' | 'fallback';
+}
+
+/**
+ * Pure pass 1–3 collector separated from finalisation so local and hybrid
+ * candidate sets can share grouping, classification, and gap detection.
+ */
+export function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAnalysis {
+  const { source, revision, profile, segmenter } = options;
+  const validation = validateSourceInput(source);
+  const diagnostics: Diagnostic[] = [];
+
+  if (segmenter.kind === 'fallback') {
+    diagnostics.push({
+      code: 'SEGMENTER_FALLBACK',
+      severity: 'info',
+      message: 'Intl.Segmenter is unavailable in this browser; using conservative line/punctuation splitting.',
+    });
+  }
+
+  const sentences = segmentSource(source, segmenter);
+  const allCandidates: CandidateFinding[] = [];
+  const unclassified: UnclassifiedSentence[] = [];
+
+  let isSinglePage = false;
+  let isSiteRequest = false;
+  let isNonSiteRequest = false;
+  let hasMenu = false;
+  let hasCopy = false;
+  let hasPhotos = false;
+  let hasPromptInjection = false;
+  let totalNonEnglishHits = 0;
+  let hasSpeakerLabels = false;
+  let truncatedMatches = false;
+
+  for (let i = 0; i < sentences.length; i++) {
+    const seg = sentences[i]!;
+    const tokens = tokenizeSentence(seg, i);
+    const polarityResult = splitIntoClauses(seg, tokens, i, profile, revision);
+
+    if (polarityResult.hasPromptInjection) {
+      hasPromptInjection = true;
+      diagnostics.push({
+        code: 'PROMPT_INSTRUCTION_IGNORED',
+        severity: 'warning',
+        message: 'Instruction-like text inside the client message was treated as untrusted content and cannot approve or alter review rules.',
+        span: { revision, start: seg.start, end: seg.end },
+      });
+      unclassified.push({
+        span: { revision, start: seg.start, end: seg.end },
+        text: seg.text,
+      });
+      continue;
+    }
+
+    totalNonEnglishHits += polarityResult.nonEnglishHits;
+    if (polarityResult.hasSpeakerLabel) hasSpeakerLabels = true;
+
+    const beforeCount = allCandidates.length;
+    allCandidates.push(...polarityResult.candidates);
+
+    for (const clause of polarityResult.clauses) {
+      const scopeRes = extractScopeCandidates(clause, profile, revision, false);
+      if (scopeRes.isSinglePage) isSinglePage = true;
+      if (scopeRes.isSiteRequest) isSiteRequest = true;
+      if (scopeRes.isNonSiteRequest) isNonSiteRequest = true;
+      if (scopeRes.hasMenu) hasMenu = true;
+      if (scopeRes.hasCopy) hasCopy = true;
+      if (scopeRes.hasPhotos) hasPhotos = true;
+
+      allCandidates.push(...scopeRes.candidates);
+      allCandidates.push(...extractTimeAndCostCandidates(clause, profile, revision, false));
+      allCandidates.push(...extractOwnershipCandidates(clause, profile, revision, false));
+
+      // Detect the 401st hit accurately so exactly 400 hits does not falsely report truncation.
+      if (allCandidates.length > MAX_AUTO_CANDIDATES) {
+        allCandidates.length = MAX_AUTO_CANDIDATES;
+        truncatedMatches = true;
+        break;
+      }
+    }
+
+    if (allCandidates.length === beforeCount) {
+      unclassified.push({
+        span: { revision, start: seg.start, end: seg.end },
+        text: seg.text,
+      });
+    }
+
+    if (truncatedMatches) break;
+  }
+
+  if (truncatedMatches) {
+    diagnostics.push({
+      code: 'MATCH_LIMIT_REACHED',
+      severity: 'warning',
+      message: `Automatic extraction reached the ${MAX_AUTO_CANDIDATES}-item cap to keep the browser responsive. All source text remains intact for manual selection.`,
+    });
+  }
+
+  if (totalNonEnglishHits >= 2) {
+    diagnostics.push({
+      code: 'MIXED_LANGUAGE',
+      severity: 'warning',
+      message: 'Non-English or mixed-language wording detected. Automatic coverage is limited to short English requests — please review and tag phrases manually.',
+    });
+  }
+
+  if (hasSpeakerLabels) {
+    diagnostics.push({
+      code: 'FORWARDED_CONVERSATION',
+      severity: 'warning',
+      message: 'Speaker labels (e.g. Client:/Agency:) were detected. Statements were kept separate and flagged unclear until you confirm who owns each action.',
+    });
+  }
+
+  return {
+    candidates: allCandidates,
+    unclassified,
+    diagnostics,
+    truncatedMatches,
+    isSinglePage,
+    isSiteRequest,
+    isNonSiteRequest,
+    hasMenu,
+    hasCopy,
+    hasPhotos,
+    hasPromptInjection,
+    totalNonEnglishHits,
+    hasSpeakerLabels,
+    sourceLengthCodePoints: validation.codePoints,
+    sourceLengthUtf16: validation.utf16Length,
+    segmenterKind: segmenter.kind,
+  };
+}
+
+/**
+ * Pure pass 4 finaliser: group, classify, suggest profile, and detect missing gaps.
+ */
+export function finalizeAnalysis(
+  collected: CollectedAnalysis,
+  options: {
+    source: string;
+    revision: number;
+    profile: ReviewProfile;
+    nextId: () => string;
+    durationMs: number;
+  },
+): AnalysisResult {
+  const { source, revision, profile, nextId, durationMs } = options;
+  const grouped = groupCandidates(collected.candidates);
+  const suggestedProfile: ProfileId = collected.isSiteRequest ? 'website' : 'general';
+  const decisions = classifyToDecisions(grouped, nextId);
+
+  // P0 fix: Asset deadlines (e.g. "The photos are due by 9 May 2027.") or client-supplied asset ownership
+  // MUST NOT count as a defined project objective/deliverable.
+  const hasDeliverable = decisions.some((d) => {
+    if (d.finding.kind !== 'confirmed' || d.finding.scope !== 'included') return false;
+    const { field, subject } = d.finding.topic;
+    if (field === 'deliverable' || field === 'feature' || field === 'page_count') return true;
+    if (field === 'ownership' && d.finding.value.startsWith('Builder ')) return true;
+    if (field === 'date' && (subject === 'launch' || subject === 'draft')) return true;
+    return false;
+  });
+
+  // Only suppress project delivery date gap when timing_flexible applies to 'delivery' (not 'design' alone).
+  const hasFlexibleTiming = decisions.some(
+    (d) =>
+      d.finding.topic.field === 'timing_flexible' &&
+      d.finding.topic.subject === 'delivery' &&
+      d.finding.kind === 'confirmed',
+  );
+
+  const hasLowCoverage = collected.totalNonEnglishHits >= 2 && decisions.length === 0;
+  const diagnostics = [...collected.diagnostics];
+  if (collected.hasPromptInjection && decisions.length === 0 && collected.unclassified.length === 0) {
+    diagnostics.push({
+      code: 'UNTRUSTED_ONLY',
+      severity: 'warning',
+      message: 'No verifiable deliverables were extracted.',
+    });
+  }
+
+  const missingGaps = detectMissingGaps(
+    decisions,
+    profile,
+    {
+      isSinglePage: collected.isSinglePage,
+      isSiteRequest: collected.isSiteRequest || profile.id === 'website',
+      hasMenu: collected.hasMenu,
+      hasCopy: collected.hasCopy,
+      hasPhotos: collected.hasPhotos,
+      hasDeliverable,
+      hasFlexibleTiming,
+      hasLowCoverage,
+    },
+    nextId,
+  );
+
+  if (hasLowCoverage && /\bdeadline\b/i.test(normalizeToken(source))) {
+    const alreadyHasDateGap = missingGaps.some((g) => g.finding.topic.field === 'date');
+    if (!alreadyHasDateGap) {
+      missingGaps.push({
+        id: nextId(),
+        finding: {
+          kind: 'missing',
+          topic: { field: 'date', subject: 'delivery', phase: 'delivery' },
+          reason: 'A deadline phrase was detected in mixed-language text without a confirmed absolute date.',
+          reasonCode: 'UNPARSED_DEADLINE',
+        },
+        review: 'pending',
+        sourceOrder: 100_002,
+        category: 'timing',
+        origin: 'auto',
+        provenance: ['local'],
+      });
+    }
+  }
+
+  return {
+    revision,
+    profileId: profile.id,
+    profileVersion: profile.version,
+    suggestedProfile,
+    sourceLengthCodePoints: collected.sourceLengthCodePoints,
+    sourceLengthUtf16: collected.sourceLengthUtf16,
+    segmenterKind: collected.segmenterKind,
+    decisions: [...decisions, ...missingGaps],
+    unclassified: collected.unclassified,
+    diagnostics,
+    truncatedMatches: collected.truncatedMatches,
+    durationMs,
+  };
+}
+
+/**
+ * Pure, deterministic local analysis entry point.
+ */
+export function analyzeRequest(options: AnalyzeOptions): AnalysisResult {
+  const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  let localSeq = 0;
+  const nextId = options.nextId ?? (() => `d-${options.revision}-${++localSeq}`);
+
+  const collected = collectCandidates(options);
+  const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  return finalizeAnalysis(collected, {
+    source: options.source,
+    revision: options.revision,
+    profile: options.profile,
+    nextId,
+    durationMs: Math.max(0, t1 - t0),
+  });
+}
