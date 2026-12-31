@@ -1,0 +1,116 @@
+@media (max-width: 840px) {
+  .topbar {
+    padding: 0 16px;
+  }
+  .topbar-inner {
+    grid-template-columns: 1fr auto;
+    min-height: 58px;
+    gap: 8px;
+  }
+  .step-tabs {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    height: 46px;
+    border-top: 1px solid var(--divider);
+    gap: 8px;
+  }
+  .topbar-meta {
+    display: none;
+  }
+
+  .main-content {
+    padding: 24px 16px 40px;
+  }
+
+  .request-card {
+    padding: 18px 16px 14px;
+  }
+  .request-textarea {
+    font-size: 1.12rem;
+  }
+
+  /* Mobile list <-> detail flow in Review view */
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .source-card {
+    position: static;
+    padding: 18px 16px;
+  }
+  .source-verbatim {
+    font-size: 1.08rem;
+  }
+
+  .review-grid.mobile-detail-open .decisions-col {
+    display: none;
+  }
+  .review-grid:not(.mobile-detail-open) .source-card {
+    display: none;
+  }
+  .mobile-detail-back {
+    display: inline-flex;
+  }
+
+  .inspector-body {
+    padding: 0 14px 14px 14px;
+  }
+
+  .output-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .output-sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .output-mode-btn {
+    width: auto;
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 0.88rem;
+    border: 1px solid var(--divider);
+  }
+  .output-sidebar-stats {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 8px;
+    padding-top: 10px;
+  }
+  .output-card {
+    padding: 18px 16px;
+  }
+
+  .bottom-strip {
+    padding: 12px 16px;
+  }
+}
+
+@media (max-width: 400px) {
+  .step-tab {
+    font-size: 0.82rem;
+  }
+  .request-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .segmented {
+    width: 100%;
+  }
+  .segmented-btn {
+    flex: 1;
+    padding: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

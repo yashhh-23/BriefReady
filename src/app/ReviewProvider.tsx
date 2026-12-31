@@ -1,0 +1,235 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { createAnalysisClient, type AnalysisClient } from '../adapters/analysisClient';
+import { createBrowserClipboardAdapter, type ClipboardAdapter } from '../adapters/clipboard';
+import { createIntlSegmenter } from '../adapters/segmentation';
+import { validateSourceInput } from '../domain/evidence';
+import type { AnalysisResult, ProfileId, SegmenterAdapter } from '../domain/types';
+import { analyzeRequest } from '../engine/analyze';
+import { loadProfile } from '../profiles/schema';
+import type { ReviewAction, ReviewState } from '../review/actions';
+import { createInitialReviewState, reviewReducer } from '../review/reducer';
+import { useAnalysisRun } from './useAnalysisRun';
+
+export interface ReviewContextValue {
+  state: ReviewState;
+  dispatch: React.Dispatch<ReviewAction>;
+  runAnalysis: (sourceOverride?: string, profileOverride?: ProfileId, navigateToReview?: boolean) => AnalysisResult | null;
+  requestAssistedRun: () => void;
+  cancelAssistedRun: () => void;
+  consentModalOpen: boolean;
+  setConsentModalOpen: (open: boolean) => void;
+  privacyModalOpen: boolean;
+  setPrivacyModalOpen: (open: boolean) => void;
+  clipboard: ClipboardAdapter;
+  focusSourceRef: React.MutableRefObject<HTMLElement | null>;
+  lastFocusedDecisionRef: React.MutableRefObject<string | null>;
+  jumpToSource: () => void;
+  returnToItem: () => void;
+}
+
+const ReviewContext = createContext<ReviewContextValue | null>(null);
+
+export interface ReviewProviderProps {
+  children: React.ReactNode;
+  segmenter?: SegmenterAdapter;
+  clipboard?: ClipboardAdapter;
+  analysisClient?: AnalysisClient;
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+export function ReviewProvider({ children, segmenter, clipboard, analysisClient }: ReviewProviderProps) {
+  const [state, dispatch] = useReducer(reviewReducer, undefined, () => createInitialReviewState(1));
+  const [consentModalOpen, setConsentModalOpen] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+
+  const segmenterAdapter = useMemo(() => segmenter ?? createIntlSegmenter(), [segmenter]);
+  const clipboardAdapter = useMemo(() => clipboard ?? createBrowserClipboardAdapter(), [clipboard]);
+  const apiClient = useMemo(() => analysisClient ?? createAnalysisClient(), [analysisClient]);
+
+  const { startAssistedRun, cancelRun } = useAnalysisRun(apiClient, dispatch);
+
+  const focusSourceRef = useRef<HTMLElement | null>(null);
+  const lastFocusedDecisionRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (state.hasWork) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [state.hasWork]);
+
+  // Cancel any in-flight AI request whenever session clears or source/profile becomes stale.
+  useEffect(() => {
+    if (state.isStale || state.analyzedSource === null) {
+      cancelRun();
+    }
+  }, [state.isStale, state.analyzedSource, state.sessionId, cancelRun]);
+
+  const runAnalysis = useCallback(
+    (sourceOverride?: string, profileOverride?: ProfileId, navigateToReview = false): AnalysisResult | null => {
+      cancelRun();
+      const targetSource = sourceOverride !== undefined ? sourceOverride : state.draftSource;
+      const targetProfileId = profileOverride ?? state.profileId;
+      const activeSession = state.sessionId;
+
+      const validation = validateSourceInput(targetSource);
+      if (!validation.ok) {
+        dispatch({
+          type: 'SET_ERROR',
+          sessionId: activeSession,
+          message: validation.message ?? 'Invalid source text.',
+          code: validation.errorCode ?? 'VALIDATION_ERROR',
+        });
+        return null;
+      }
+
+      const loadedProfile = loadProfile(targetProfileId);
+      if (!loadedProfile.ok) {
+        dispatch({
+          type: 'SET_ERROR',
+          sessionId: activeSession,
+          message: loadedProfile.message,
+          code: loadedProfile.code,
+        });
+        return null;
+      }
+
+      try {
+        const nextRevision = state.revision + 1;
+        let seq = state.nextDecisionSeq;
+        const nextId = () => `d-${nextRevision}-${++seq}`;
+
+        const result = analyzeRequest({
+          source: targetSource,
+          revision: nextRevision,
+          profile: loadedProfile.profile,
+          segmenter: segmenterAdapter,
+          nextId,
+        });
+
+        dispatch({
+          type: 'ANALYZE_COMMIT',
+          sessionId: activeSession,
+          source: targetSource,
+          result,
+          nextSeq: seq,
+          navigateToReview,
+        });
+        return result;
+      } catch {
+        dispatch({
+          type: 'SET_ERROR',
+          sessionId: activeSession,
+          message:
+            'Analysis failed unexpectedly (code: ANALYSIS_ERROR). Your input is preserved — try again or continue manually.',
+          code: 'ANALYSIS_ERROR',
+        });
+        return null;
+      }
+    },
+    [cancelRun, state.draftSource, state.profileId, state.sessionId, state.revision, state.nextDecisionSeq, segmenterAdapter],
+  );
+
+  const requestAssistedRun = useCallback(() => {
+    setConsentModalOpen(false);
+    // Run local first if not yet analyzed or stale, otherwise reuse current snapshot.
+    if (state.analyzedSource === null || state.isStale) {
+      const localResult = runAnalysis(undefined, undefined, true);
+      if (!localResult) return;
+      void startAssistedRun({
+        sessionId: state.sessionId,
+        revision: localResult.revision,
+        profileId: localResult.profileId,
+        profileVersion: localResult.profileVersion,
+        source: state.draftSource,
+        localDecisions: localResult.decisions,
+      });
+      return;
+    }
+
+    const decisions = state.orderedIds.map((id) => state.byId[id]).filter((d): d is NonNullable<typeof d> => Boolean(d));
+    void startAssistedRun({
+      sessionId: state.sessionId,
+      revision: state.revision,
+      profileId: state.analyzedProfileId ?? state.profileId,
+      profileVersion: state.analyzedProfileVersion ?? state.profileVersion ?? '1.0.0',
+      source: state.analyzedSource,
+      localDecisions: decisions,
+    });
+  }, [runAnalysis, startAssistedRun, state]);
+
+  const cancelAssistedRun = useCallback(() => {
+    cancelRun();
+    dispatch({ type: 'KEEP_LOCAL', sessionId: state.sessionId });
+  }, [cancelRun, state.sessionId]);
+
+  const jumpToSource = useCallback(() => {
+    const el = focusSourceRef.current;
+    if (el) {
+      el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      el.focus();
+    }
+  }, []);
+
+  const returnToItem = useCallback(() => {
+    const id = lastFocusedDecisionRef.current ?? state.selectedDecisionId;
+    if (!id) return;
+    const el = document.getElementById(`decision-card-${id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+      el.focus();
+    }
+  }, [state.selectedDecisionId]);
+
+  const value = useMemo<ReviewContextValue>(
+    () => ({
+      state,
+      dispatch,
+      runAnalysis,
+      requestAssistedRun,
+      cancelAssistedRun,
+      consentModalOpen,
+      setConsentModalOpen,
+      privacyModalOpen,
+      setPrivacyModalOpen,
+      clipboard: clipboardAdapter,
+      focusSourceRef,
+      lastFocusedDecisionRef,
+      jumpToSource,
+      returnToItem,
+    }),
+    [
+      state,
+      runAnalysis,
+      requestAssistedRun,
+      cancelAssistedRun,
+      consentModalOpen,
+      privacyModalOpen,
+      clipboardAdapter,
+      jumpToSource,
+      returnToItem,
+    ],
+  );
+
+  return <ReviewContext.Provider value={value}>{children}</ReviewContext.Provider>;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useReview(): ReviewContextValue {
+  const ctx = useContext(ReviewContext);
+  if (!ctx) {
+    throw new Error('useReview must be used within a ReviewProvider.');
+  }
+  return ctx;
+}
