@@ -114,6 +114,7 @@ export type ReviewAction =
       reason?: string;
     }
   | { type: 'ACCEPT'; sessionId: number; decisionId: string }
+  | { type: 'ACCEPT_ALL_CONFIRMED'; sessionId: number }
   | { type: 'MARK_UNCLEAR'; sessionId: number; decisionId: string; reason?: string }
   | { type: 'CHANGE_SCOPE'; sessionId: number; decisionId: string; scope: ScopePolarity }
   | { type: 'DISMISS'; sessionId: number; decisionId: string }

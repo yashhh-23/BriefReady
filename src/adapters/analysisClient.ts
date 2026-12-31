@@ -80,6 +80,20 @@ export function createAnalysisClient(): AnalysisClient {
           };
         }
 
+        // H01 fix: reject mismatched requestId before any result can be staged.
+        if (parsed.data.requestId !== requestId) {
+          return {
+            requestId,
+            schemaVersion: HYBRID_SCHEMA_VERSION,
+            status: 'unavailable',
+            provider: null,
+            candidates: [],
+            gaps: [],
+            diagnostics: ['REQUEST_ID_MISMATCH'],
+            partialCoverage: false,
+          };
+        }
+
         return parsed.data;
       } catch (err) {
         const isAbort = err instanceof Error && err.name === 'AbortError';

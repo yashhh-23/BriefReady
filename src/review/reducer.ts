@@ -1,4 +1,5 @@
-import { isValidSpan, sliceSpan } from '../domain/evidence';
+import { isValidSpan, normalizeToken, sliceSpan } from '../domain/evidence';
+import { isGroundedInRefs } from '../domain/invariants';
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
 
@@ -40,9 +41,6 @@ export function createInitialReviewState(sessionId = 1): ReviewState {
   };
 }
 
-/**
- * Derive staleness from ALL three snapshot axes: source text, profile ID, and profile version (P0 fix #2).
- */
 export function computeIsStale(
   analyzedSource: string | null,
   analyzedProfileId: ProfileId | null,
@@ -60,9 +58,17 @@ export function computeIsStale(
   return false;
 }
 
-/**
- * Pure review state reducer enforcing every evidence, profile, and async-race guard.
- */
+function decisionValueText(d: Decision): string {
+  return (
+    d.editedValue ??
+    (d.finding.kind === 'confirmed'
+      ? d.finding.value
+      : d.finding.kind === 'unclear'
+        ? d.finding.value ?? ''
+        : d.finding.reason)
+  );
+}
+
 export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewState {
   if (action.type === 'CLEAR') {
     return {
@@ -71,7 +77,6 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     };
   }
 
-  // Guard: ignore stale events belonging to a previous session.
   if (action.sessionId !== state.sessionId) {
     return state;
   }
@@ -109,7 +114,6 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         ...state,
         draftSource: action.value,
         isStale: nextStale,
-        // Changing source invalidates any in-flight AI run immediately.
         activeRunId: changed ? null : state.activeRunId,
         stagedSuggestions: changed ? [] : state.stagedSuggestions,
         aiBanner: changed ? IDLE_AI_BANNER : state.aiBanner,
@@ -118,7 +122,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         hasWork: action.value.length > 0 || state.orderedIds.length > 0,
         announcement:
           nextStale && !state.isStale
-            ? 'Source text changed. Outputs are marked stale until you re-run review or cancel changes.'
+            ? 'Source or project type changed. Outputs are marked stale until you re-run review or cancel changes.'
             : state.error
               ? ''
               : state.announcement,
@@ -126,7 +130,9 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     }
 
     case 'SET_PROFILE': {
-      const nextVersion = action.profileVersion ?? (action.profileId === state.analyzedProfileId ? state.analyzedProfileVersion : state.profileVersion);
+      const nextVersion =
+        action.profileVersion ??
+        (action.profileId === state.analyzedProfileId ? state.analyzedProfileVersion : state.profileVersion);
       const nextStale = computeIsStale(
         state.analyzedSource,
         state.analyzedProfileId,
@@ -145,8 +151,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         stagedSuggestions: profileChanged ? [] : state.stagedSuggestions,
         aiBanner: profileChanged ? IDLE_AI_BANNER : state.aiBanner,
         announcement: profileChanged
-          ? `Profile changed to ${action.profileId === 'website' ? 'Website' : 'General'}. Re-run review or cancel to keep the previous brief.`
-          : `Profile set to ${action.profileId === 'website' ? 'Website' : 'General'}.`,
+          ? `Project type changed to ${action.profileId === 'website' ? 'Website' : 'General'}. Re-run review or cancel to keep the previous brief.`
+          : `Project type set to ${action.profileId === 'website' ? 'Website' : 'General'}.`,
       };
     }
 
@@ -159,7 +165,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         profileVersion: state.analyzedProfileVersion ?? state.profileVersion,
         isStale: false,
         error: null,
-        announcement: 'Changes cancelled. Restored the analysed source and profile snapshot.',
+        announcement: 'Changes cancelled. Restored the analysed source and project type.',
       };
     }
 
@@ -236,7 +242,6 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     }
 
     case 'AI_STAGED': {
-      // Strict async race guards: ignore if run, revision, profile, mode, or staleness changed!
       if (state.activeRunId !== action.runId) return state;
       if (state.revision !== action.revision) return state;
       if (state.analyzedProfileId !== action.profileId) return state;
@@ -286,45 +291,94 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       let questionOrder = state.questionOrder;
       let nextSeq = state.nextDecisionSeq;
       let selectedDecisionId = state.selectedDecisionId;
+      let activeSpan = state.activeSpan;
 
-      if (sug.action === 'corroborate' && sug.targetDecisionId && byId[sug.targetDecisionId]) {
-        const existing = byId[sug.targetDecisionId]!;
-        const pSet = new Set<ProviderId>(existing.provenance ?? ['local']);
-        pSet.add(sug.provider);
-        byId[existing.id] = { ...existing, provenance: Array.from(pSet) };
-      } else if (sug.action === 'flag_unclear' && sug.targetDecisionId && byId[sug.targetDecisionId]) {
-        const existing = byId[sug.targetDecisionId]!;
-        const pSet = new Set<ProviderId>(existing.provenance ?? ['local']);
-        pSet.add(sug.provider);
-        byId[existing.id] = {
-          ...existing,
-          finding: sug.finding,
-          review: 'pending',
-          provenance: Array.from(pSet),
-        };
-        if (!questionOrder.includes(existing.id)) {
-          questionOrder = [...questionOrder, existing.id];
+      // Guard: never fall through to "add" when a target decision was deleted or superseded!
+      if ((sug.action === 'corroborate' || sug.action === 'flag_unclear') && sug.targetDecisionId) {
+        const existing = byId[sug.targetDecisionId];
+        if (!existing) {
+          return {
+            ...state,
+            stagedSuggestions: remaining,
+            announcement: 'Skipped outdated AI suggestion because its target item no longer exists.',
+          };
         }
-        selectedDecisionId = existing.id;
+        const currentText = decisionValueText(existing);
+        const drifted =
+          sug.targetValueSnapshot !== undefined && currentText !== sug.targetValueSnapshot;
+
+        if (sug.action === 'corroborate') {
+          if (drifted) {
+            // Preserve user's edit and skip corroborating an older wording!
+            return {
+              ...state,
+              stagedSuggestions: remaining,
+              selectedDecisionId: existing.id,
+              activeSpan: existing.finding.kind !== 'missing' ? existing.finding.refs[0] : null,
+              announcement: 'Kept your edited wording; AI corroboration skipped because wording changed.',
+            };
+          }
+          const pSet = new Set<ProviderId>(existing.provenance ?? ['local']);
+          pSet.add(sug.provider);
+          byId[existing.id] = { ...existing, provenance: Array.from(pSet) };
+          selectedDecisionId = existing.id;
+          // H02 fix: sync highlight with applied decision's quote span.
+          activeSpan = existing.finding.kind !== 'missing' ? existing.finding.refs[0] : null;
+        } else {
+          const pSet = new Set<ProviderId>(existing.provenance ?? ['local']);
+          pSet.add(sug.provider);
+          byId[existing.id] = {
+            ...existing,
+            finding: sug.finding,
+            review: 'pending',
+            provenance: Array.from(pSet),
+          };
+          if (!questionOrder.includes(existing.id)) {
+            questionOrder = [...questionOrder, existing.id];
+          }
+          selectedDecisionId = existing.id;
+          activeSpan = sug.finding.kind !== 'missing' ? sug.finding.refs[0] : null;
+        }
       } else {
+        // B03/B05 defense-in-depth: double-check quote grounding on non-gap AI additions.
+        let findingToAdd = sug.finding;
+        let unsupportedEdit = false;
+        if (
+          findingToAdd.kind === 'confirmed' &&
+          !isGroundedInRefs(findingToAdd.value, state.analyzedSource, findingToAdd.refs)
+        ) {
+          findingToAdd = {
+            kind: 'unclear',
+            topic: findingToAdd.topic,
+            refs: findingToAdd.refs,
+            reason: `AI proposed "${findingToAdd.value}", which is not directly supported by the quoted words.`,
+            reasonCode: 'UNSUPPORTED_QUOTE_VALUE',
+            value: findingToAdd.value,
+          };
+          unsupportedEdit = true;
+        }
+
         nextSeq += 1;
         const id = `d-${state.revision}-ai${nextSeq}`;
         const decision: Decision = {
           id,
-          finding: sug.finding,
+          finding: findingToAdd,
           review: 'pending',
-          sourceOrder: sug.finding.kind !== 'missing' ? sug.finding.refs[0].start : 200_000 + nextSeq,
+          sourceOrder: findingToAdd.kind !== 'missing' ? findingToAdd.refs[0].start : 200_000 + nextSeq,
           category: sug.category,
           origin: 'auto',
           provenance: [sug.provider],
           ...(sug.clauseSpan ? { clauseSpan: sug.clauseSpan } : {}),
+          ...(unsupportedEdit ? { unsupportedEdit: true } : {}),
         };
         byId[id] = decision;
         orderedIds = [...orderedIds, id];
-        if (sug.finding.kind === 'missing' || sug.finding.kind === 'unclear') {
+        if (findingToAdd.kind === 'missing' || findingToAdd.kind === 'unclear') {
           questionOrder = [...questionOrder, id];
         }
         selectedDecisionId = id;
+        // H02 fix: highlight the applied item's quote, or clear highlight for a gap!
+        activeSpan = findingToAdd.kind !== 'missing' ? findingToAdd.refs[0] : null;
       }
 
       return {
@@ -335,6 +389,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         questionOrder,
         stagedSuggestions: remaining,
         selectedDecisionId,
+        activeSpan,
         hasWork: true,
         announcement: `Applied suggestion from ${sug.provider} as pending review.`,
       };
@@ -421,13 +476,11 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         provenance: ['local'],
       };
 
-      const byId = { ...state.byId, [id]: decision };
-      const orderedIds = [...state.orderedIds, id];
       return {
         ...state,
         nextDecisionSeq: nextSeq,
-        orderedIds,
-        byId,
+        orderedIds: [...state.orderedIds, id],
+        byId: { ...state.byId, [id]: decision },
         questionOrder: action.status === 'unclear' ? [...state.questionOrder, id] : state.questionOrder,
         selectedDecisionId: id,
         activeSpan: action.span,
@@ -446,6 +499,18 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
           announcement: 'Missing fields cannot be approved as confirmed fact. Add evidence or keep it open.',
         };
       }
+      if (decision.polarityConflict || decision.disputed) {
+        return {
+          ...state,
+          announcement: 'Conflicting or disputed items cannot be accepted until you resolve the conflict.',
+        };
+      }
+      if (decision.unsupportedEdit) {
+        return {
+          ...state,
+          announcement: 'Edited wording is not supported by the attached client quote. Restore wording or add matching evidence.',
+        };
+      }
       if (!decision.finding.refs.every((r) => isValidSpan(r, state.analyzedSource!, state.revision))) {
         return {
           ...state,
@@ -459,10 +524,45 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         hasWork: true,
         announcement:
           updated.finding.kind === 'unclear'
-            ? 'Acknowledged as an open unclear item.'
+            ? 'Question kept as open.'
             : updated.finding.kind === 'confirmed' && updated.finding.scope === 'excluded'
               ? 'Confirmed exclusion accepted.'
               : 'Accepted into confirmed brief.',
+      };
+    }
+
+    // Atomic O(n) bulk confirm replacing repeated ACCEPT dispatches (also skips conflicts & unsupported edits!).
+    case 'ACCEPT_ALL_CONFIRMED': {
+      if (state.analyzedSource === null || state.isStale) return state;
+      const byId = { ...state.byId };
+      let acceptedCount = 0;
+      let skippedCount = 0;
+
+      for (const id of state.orderedIds) {
+        const d = byId[id];
+        if (!d || d.review !== 'pending' || d.finding.kind !== 'confirmed') continue;
+        if (d.polarityConflict || d.disputed || d.unsupportedEdit) {
+          skippedCount++;
+          continue;
+        }
+        if (!d.finding.refs.every((r) => isValidSpan(r, state.analyzedSource!, state.revision))) {
+          skippedCount++;
+          continue;
+        }
+        byId[id] = { ...d, review: 'accepted' };
+        acceptedCount++;
+      }
+
+      if (acceptedCount === 0 && skippedCount === 0) return state;
+
+      return {
+        ...state,
+        byId,
+        hasWork: true,
+        announcement:
+          skippedCount > 0
+            ? `Confirmed ${acceptedCount} evidence-backed items. Kept ${skippedCount} unverified or conflicting item(s) pending.`
+            : `Confirmed ${acceptedCount} evidence-backed ${acceptedCount === 1 ? 'item' : 'items'}.`,
       };
     }
 
@@ -511,16 +611,17 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
           scope: action.scope,
           value: currentVal,
           reasonCode: action.scope === 'excluded' ? 'REVIEWER_EXCLUDED' : 'REVIEWER_INCLUDED',
-          explanation: `Scope changed to ${action.scope} during review — please approve.`,
+          explanation: `Scope changed to ${action.scope} during review — please confirm.`,
         },
         review: 'pending',
         disputed: false,
+        polarityConflict: false,
       };
       return {
         ...state,
         byId: { ...state.byId, [updated.id]: updated },
         hasWork: true,
-        announcement: `Changed item to ${action.scope}. Re-review and approve when ready.`,
+        announcement: `Changed item to ${action.scope}. Re-review and confirm when ready.`,
       };
     }
 
@@ -546,16 +647,33 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       };
     }
 
+    // B05 fix: check evidence grounding when wording is edited. Free-form ungrounded additions
+    // are flagged unsupportedEdit so bulk confirm and client checklist cannot certify them!
     case 'EDIT_VALUE': {
       const decision = state.byId[action.decisionId];
       if (!decision) return state;
       const trimmed = action.value.trim();
       if (!trimmed) return state;
+
+      let unsupportedEdit = false;
+      if (state.analyzedSource !== null && decision.finding.kind !== 'missing') {
+        unsupportedEdit = !isGroundedInRefs(trimmed, state.analyzedSource, decision.finding.refs);
+      }
+
+      const updated: Decision = {
+        ...decision,
+        editedValue: trimmed,
+        review: 'pending',
+        unsupportedEdit,
+      };
+
       return {
         ...state,
-        byId: { ...state.byId, [decision.id]: { ...decision, editedValue: trimmed, review: 'pending' } },
+        byId: { ...state.byId, [decision.id]: updated },
         hasWork: true,
-        announcement: 'Wording updated and approval cleared. Re-verify against the source quote.',
+        announcement: unsupportedEdit
+          ? 'Wording saved as an unverified reviewer edit — it is not supported by the attached quote and will stay out of the confirmed checklist.'
+          : 'Wording updated and approval cleared. Re-verify against the source quote.',
       };
     }
 
@@ -614,12 +732,34 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       };
     }
 
+    // H09 fix: restrict dispute pairing to competing values for the SAME decision/topic!
     case 'MARK_DISPUTED': {
       const first = state.byId[action.firstId];
       const second = state.byId[action.secondId];
       if (!first || !second || first.id === second.id) return state;
       if (first.finding.kind === 'missing' || second.finding.kind === 'missing') return state;
       if (state.analyzedSource === null) return state;
+
+      const sameSubject =
+        normalizeToken(first.finding.topic.subject) === normalizeToken(second.finding.topic.subject);
+      const sameField = first.finding.topic.field === second.finding.topic.field;
+      const isPolarityCompetition =
+        sameSubject &&
+        ((first.finding.topic.field === 'exclusion' && second.finding.topic.field === 'feature') ||
+          (second.finding.topic.field === 'exclusion' && first.finding.topic.field === 'feature'));
+
+      if (!sameField && !isPolarityCompetition) {
+        return {
+          ...state,
+          announcement: 'Cannot mark unrelated items as disputed — select two competing values for the same topic.',
+        };
+      }
+      if (sameField && !sameSubject) {
+        return {
+          ...state,
+          announcement: 'Cannot mark different subjects as disputed — select two competing quotes for the same decision.',
+        };
+      }
 
       const combinedRefs: Span[] = [...first.finding.refs];
       for (const r of second.finding.refs) {
@@ -672,6 +812,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       };
     }
 
+    // B05 fix: validate grounding of EACH split child independently, and preserve manual questionOrder!
     case 'SPLIT_DECISION': {
       const target = state.byId[action.decisionId];
       if (!target || target.finding.kind === 'missing') return state;
@@ -682,18 +823,28 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       const byId = { ...state.byId };
       delete byId[target.id];
       const newIds: string[] = [];
+      let anyUnsupported = false;
 
       for (const part of cleanParts) {
         nextSeq += 1;
         const id = `d-${state.revision}-sp${nextSeq}`;
+        const unsupportedEdit =
+          state.analyzedSource !== null
+            ? !isGroundedInRefs(part, state.analyzedSource, target.finding.refs)
+            : false;
+        if (unsupportedEdit) anyUnsupported = true;
+
         const finding: Finding =
           target.finding.kind === 'confirmed'
             ? {
                 ...target.finding,
                 value: part,
-                explanation: 'Split from original item while keeping exact source evidence.',
+                explanation: unsupportedEdit
+                  ? 'Split child is not directly supported by the attached quote — stays outside confirmed checklist.'
+                  : 'Split from original item while keeping exact source evidence.',
               }
             : { ...target.finding, value: part };
+
         byId[id] = {
           id,
           finding,
@@ -701,6 +852,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
           sourceOrder: target.sourceOrder,
           category: target.category,
           origin: 'split',
+          ...(unsupportedEdit ? { unsupportedEdit: true } : {}),
           ...(target.provenance ? { provenance: [...target.provenance] } : {}),
         };
         newIds.push(id);
@@ -711,23 +863,51 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       if (targetIndex >= 0) orderedIds.splice(targetIndex, 1, ...newIds);
       else orderedIds.push(...newIds);
 
+      // Preserve existing manual questionOrder instead of resetting it!
+      const qIdx = state.questionOrder.indexOf(target.id);
+      const questionOrder = [...state.questionOrder];
+      if (qIdx >= 0) questionOrder.splice(qIdx, 1, ...newIds);
+      else questionOrder.push(...newIds);
+
       return {
         ...state,
         nextDecisionSeq: nextSeq,
         orderedIds,
         byId,
-        questionOrder: computeDefaultQuestionOrder(orderedIds, byId),
+        questionOrder,
         selectedDecisionId: newIds[0] ?? null,
         hasWork: true,
-        announcement: `Split item into ${newIds.length} pending items. Original evidence preserved.`,
+        announcement: anyUnsupported
+          ? `Split into ${newIds.length} items. One or more additions are unverified against the original quote and will stay out of the checklist.`
+          : `Split item into ${newIds.length} pending items. Original evidence preserved.`,
       };
     }
 
+    // B04 fix: atomically reject merging incompatible decisions (e.g. Menu + No online ordering at launch)!
+    // Preserve notes and questionOverride on compatible duplicate merges.
     case 'MERGE_DECISIONS': {
       const primary = state.byId[action.primaryId];
       const secondary = state.byId[action.secondaryId];
       if (!primary || !secondary || primary.id === secondary.id) return state;
       if (primary.finding.kind === 'missing' || secondary.finding.kind === 'missing') return state;
+
+      const sameKind = primary.finding.kind === secondary.finding.kind;
+      const sameField = primary.finding.topic.field === secondary.finding.topic.field;
+      const sameSubject =
+        normalizeToken(primary.finding.topic.subject) === normalizeToken(secondary.finding.topic.subject);
+      const samePhase = primary.finding.topic.phase === secondary.finding.topic.phase;
+      const samePolarity =
+        primary.finding.kind !== 'confirmed' ||
+        secondary.finding.kind !== 'confirmed' ||
+        primary.finding.scope === secondary.finding.scope;
+
+      if (!sameKind || !sameField || !sameSubject || !samePhase || !samePolarity) {
+        return {
+          ...state,
+          announcement:
+            'Merge blocked: only compatible duplicate items with matching topic, phase, and polarity can be merged. Exclusions cannot be merged into included tasks.',
+        };
+      }
 
       const combinedRefs: Span[] = [...primary.finding.refs];
       for (const r of secondary.finding.refs) {
@@ -735,6 +915,9 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
           combinedRefs.push(r);
         }
       }
+
+      const combinedNote = [primary.note, secondary.note].filter((n) => n && n.trim().length > 0).join('\n');
+      const mergedQuestion = primary.questionOverride ?? secondary.questionOverride;
 
       const merged: Decision = {
         ...primary,
@@ -745,6 +928,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         review: 'pending',
         origin: 'merged',
         provenance: Array.from(new Set([...(primary.provenance ?? ['local']), ...(secondary.provenance ?? ['local'])])),
+        ...(combinedNote ? { note: combinedNote } : {}),
+        ...(mergedQuestion !== undefined ? { questionOverride: mergedQuestion } : {}),
       };
 
       const byId = { ...state.byId };
@@ -758,7 +943,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         questionOrder: state.questionOrder.filter((id) => id !== secondary.id),
         selectedDecisionId: primary.id,
         hasWork: true,
-        announcement: 'Merged duplicate evidence into one pending item.',
+        announcement: 'Merged compatible duplicate evidence into one pending item.',
       };
     }
 

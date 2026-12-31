@@ -28,7 +28,11 @@ export function getQuestionText(decision: Decision): string {
   if (decision.questionOverride !== undefined) {
     return decision.questionOverride;
   }
-  if (decision.finding.kind === 'unclear' && decision.finding.questionTemplate) {
+  // H04 fix: consume validated questionTemplate on BOTH unclear AND missing findings.
+  if (
+    (decision.finding.kind === 'unclear' || decision.finding.kind === 'missing') &&
+    decision.finding.questionTemplate
+  ) {
     return decision.finding.questionTemplate;
   }
   const { field, subject } = decision.finding.topic;

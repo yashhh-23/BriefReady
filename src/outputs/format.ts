@@ -34,9 +34,16 @@ export function formatOutput(state: ReviewState, mode: OutputMode = state.output
   }
 
   const brief = deriveBrief(state);
+  const seenQ = new Set<string>();
   const questions = deriveQuestions(state)
     .map((q) => ({ ...q, text: q.text.trim() }))
-    .filter((q) => q.text.length > 0);
+    .filter((q) => {
+      if (q.text.length === 0) return false;
+      const key = q.text.toLowerCase();
+      if (seenQ.has(key)) return false;
+      seenQ.add(key);
+      return true;
+    });
 
   if (mode === 'checklist') {
     if (brief.scopeItems.length === 0) {
