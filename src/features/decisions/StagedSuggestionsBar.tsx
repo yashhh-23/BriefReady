@@ -1,11 +1,44 @@
 import { useReview } from '../../app/ReviewProvider';
+import { describeRejectionReason } from '../../review/aiReasons';
 import { describeSuggestionDiff } from '../../review/selectors';
 
 export function StagedSuggestionsBar() {
-  const { state, dispatch } = useReview();
+  const { state, dispatch, jumpToSource } = useReview();
   const { aiBanner, stagedSuggestions } = state;
 
   if (aiBanner.status === 'idle' && stagedSuggestions.length === 0) return null;
+
+  const verified = aiBanner.verifiedCount ?? 0;
+  const rejected = aiBanner.rejectedCount ?? 0;
+  const showEvidenceCounts = aiBanner.provider !== null && (verified > 0 || rejected > 0);
+  const evidenceSummary = showEvidenceCounts ? (
+    <div className="ai-evidence-summary" data-testid="ai-evidence-summary" style={{ marginTop: 6, fontSize: '0.88rem' }}>
+      <div>
+        <strong data-testid="ai-verified-count">{verified} verified</strong>
+        {' · '}
+        <strong data-testid="ai-rejected-count">{rejected} rejected</strong>
+        {rejected > 0 && ' and kept out of your brief.'}
+      </div>
+      {rejected > 0 && (
+        <>
+          <ul data-testid="ai-rejected-reasons" style={{ margin: '4px 0 4px 18px', padding: 0 }}>
+            {(aiBanner.rejectedReasons ?? []).map((r) => (
+              <li key={r.code}>
+                {r.count} × {describeRejectionReason(r.code)}
+              </li>
+            ))}
+          </ul>
+          <div style={{ color: 'var(--ink-muted)' }}>
+            Only wording that matches the request can be applied. If something was missed, find it in the request and tag it
+            yourself.{' '}
+            <button type="button" className="link-btn" onClick={jumpToSource} data-testid="ai-view-source">
+              View source
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  ) : null;
 
   return (
     <div style={{ marginBottom: 18 }}>
@@ -17,7 +50,10 @@ export function StagedSuggestionsBar() {
 
       {(aiBanner.status === 'empty_ok' || (aiBanner.status === 'ready' && stagedSuggestions.length === 0)) && (
         <div className="banner banner-success" role="status" data-testid="ai-empty-ok-banner">
-          <span>{aiBanner.message}</span>
+          <div>
+            <span>{aiBanner.message}</span>
+            {evidenceSummary}
+          </div>
           <button
             type="button"
             className="btn btn-sm"
@@ -30,9 +66,10 @@ export function StagedSuggestionsBar() {
 
       {aiBanner.status === 'unverifiable' && (
         <div className="banner banner-warning" role="status" data-testid="ai-unverifiable-banner">
-          <span>
+          <div>
             <strong>No verified AI items.</strong> {aiBanner.message}
-          </span>
+            {evidenceSummary}
+          </div>
           <button
             type="button"
             className="btn btn-sm"
@@ -83,17 +120,17 @@ export function StagedSuggestionsBar() {
             </button>
           </div>
 
-          {(aiBanner.partialCoverage || (aiBanner.rejectedCount ?? 0) > 0) && (
+          {(aiBanner.partialCoverage || rejected > 0) && (
             <div className="banner banner-warning" role="status" data-testid="ai-coverage-warning" style={{ marginBottom: 8 }}>
-              <span>
+              <div>
                 <strong>Check coverage before applying.</strong>{' '}
                 {aiBanner.partialCoverage && 'Partial coverage: the AI response was incomplete and some rows were skipped. '}
-                {(aiBanner.rejectedCount ?? 0) > 0 &&
-                  `${aiBanner.rejectedCount} unverifiable ${aiBanner.rejectedCount === 1 ? 'item was' : 'items were'} dropped because the quote did not support them. `}
                 Items below may not cover the whole request.
-              </span>
+                {evidenceSummary}
+              </div>
             </div>
           )}
+          {!(aiBanner.partialCoverage || rejected > 0) && evidenceSummary}
 
           {stagedSuggestions.map((sug) => {
             const summary = describeSuggestionDiff(sug, state.byId);

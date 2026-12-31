@@ -1,4 +1,5 @@
 import { buildSourceSegments, type ProviderCandidate, type SourceSegment } from '../../../shared/analysis';
+import { createQuoteMatcher, type QuoteMatch } from '../../../shared/quoteMatch';
 import { getEnclosingClause, normalizeToken } from '../../domain/evidence';
 import { isGroundedInRefs } from '../../domain/invariants';
 import type { Span } from '../../domain/types';
@@ -9,6 +10,10 @@ export interface AnchoredCandidate {
   span: Span;
   clauseSpan: Span;
   enclosingText: string;
+  /** 'exact' when the provider quote is verbatim, 'normalized' when whitespace, NFC or quote style differed. */
+  matchKind?: 'exact' | 'normalized';
+  /** The exact original source substring the span covers. Always shown to the reviewer instead of the model's copy. */
+  originalQuote?: string;
   downgraded?: boolean;
   downgradeReason?: string;
 }
@@ -21,6 +26,7 @@ export interface RejectedCandidate {
     | 'AMBIGUOUS_DUPLICATE_QUOTE'
     | 'POLARITY_CONFLICT_NEGATED'
     | 'NO_NEGATIVE_EVIDENCE'
+    | 'PHASE_CONFLICT'
     | 'UNSUPPORTED_QUOTE_VALUE'
     | 'SLICE_MISMATCH';
 }
@@ -33,8 +39,9 @@ const NOT_ONLY_IDIOM_RE = /\bnot\s+only\b[\s\S]*\bbut\s+also\b/i;
 const FLEXIBLE_RE = /\bno\s+rush\b|\bno\s+deadline\b|\bflexible\b/i;
 
 /**
- * Anchor provider quotes strictly inside their declared segment using exact verbatim matching.
- * - Stops on a second occurrence (ambiguous duplicate).
+ * Anchor provider quotes strictly inside their declared segment (shared/quoteMatch: exact first, then the allowed
+ * normalization with an offset map back to the original text).
+ * - A quote that can still resolve to more than one place needs review and is not staged.
  * - B03 fix: requires semantic grounding between the candidate's subject/value and the
  *   actual quoted words / enclosing clause (e.g. rejects "Stripe checkout" anchored to "map").
  * - Rejects positive "included" claims inside negated clauses; downgrades conditional claims.
@@ -49,7 +56,9 @@ export function anchorProviderCandidates(
   const segById = new Map<number, SourceSegment>();
   for (const s of segments) segById.set(s.segmentId, s);
 
-  const lookupCache = new Map<string, { start: number; end: number } | 'not_found' | 'ambiguous'>();
+  // Per run only: the matcher builds each used segment's normalized form once and is dropped afterwards.
+  const matcher = createQuoteMatcher();
+  const lookupCache = new Map<string, QuoteMatch>();
   const anchored: AnchoredCandidate[] = [];
   const rejected: RejectedCandidate[] = [];
 
@@ -61,35 +70,25 @@ export function anchorProviderCandidates(
     }
 
     const cacheKey = `${candidate.segmentId}::${candidate.quote}`;
-    let match = lookupCache.get(cacheKey);
-    if (!match) {
-      const firstIdx = seg.text.indexOf(candidate.quote);
-      if (firstIdx < 0) {
-        match = 'not_found';
-      } else {
-        const secondIdx = seg.text.indexOf(candidate.quote, firstIdx + 1);
-        if (secondIdx >= 0) {
-          match = 'ambiguous';
-        } else {
-          match = {
-            start: seg.start + firstIdx,
-            end: seg.start + firstIdx + candidate.quote.length,
-          };
-        }
-      }
-      lookupCache.set(cacheKey, match);
+    let found = lookupCache.get(cacheKey);
+    if (!found) {
+      found = matcher.match(seg, candidate.quote);
+      lookupCache.set(cacheKey, found);
     }
 
-    if (match === 'not_found') {
+    if (found.status === 'absent') {
       rejected.push({ candidate, reasonCode: 'QUOTE_NOT_FOUND' });
       continue;
     }
-    if (match === 'ambiguous') {
+    if (found.status === 'ambiguous') {
       rejected.push({ candidate, reasonCode: 'AMBIGUOUS_DUPLICATE_QUOTE' });
       continue;
     }
 
-    if (source.slice(match.start, match.end) !== candidate.quote) {
+    const match = { start: seg.start + found.start, end: seg.start + found.end };
+    const matchKind = found.kind;
+    const originalQuote = source.slice(match.start, match.end);
+    if (matchKind === 'exact' && originalQuote !== candidate.quote) {
       rejected.push({ candidate, reasonCode: 'SLICE_MISMATCH' });
       continue;
     }
@@ -116,6 +115,13 @@ export function anchorProviderCandidates(
 
     // A phase other than launch needs wording in the source that actually places the item in that phase.
     const phaseGrounded = candidate.phase === 'launch' || PHASE_WORDING_RE.test(clauseNorm);
+
+    // The reverse also holds: wording that places the item later or in another phase can never become a launch claim.
+    const phaseConflict = candidate.phase === 'launch' && PHASE_WORDING_RE.test(clauseNorm);
+    if (phaseConflict) {
+      rejected.push({ candidate, reasonCode: 'PHASE_CONFLICT' });
+      continue;
+    }
 
     if (!valueGrounded || !subjectGrounded || !phaseGrounded) {
       rejected.push({ candidate, reasonCode: 'UNSUPPORTED_QUOTE_VALUE' });
@@ -148,6 +154,8 @@ export function anchorProviderCandidates(
           span,
           clauseSpan,
           enclosingText: clause.text,
+          matchKind,
+          originalQuote,
           downgraded: true,
           downgradeReason: 'Downgraded to unclear because the quote appears in a question, not a commitment.',
         });
@@ -159,6 +167,8 @@ export function anchorProviderCandidates(
           span,
           clauseSpan,
           enclosingText: clause.text,
+          matchKind,
+          originalQuote,
           downgraded: true,
           downgradeReason: 'Downgraded to unclear because the surrounding clause uses conditional or tentative wording.',
         });
@@ -171,6 +181,8 @@ export function anchorProviderCandidates(
       span,
       clauseSpan,
       enclosingText: clause.text,
+      matchKind,
+      originalQuote,
     });
   }
 

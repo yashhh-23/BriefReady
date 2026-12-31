@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { loadServerAiConfig } from '../server/ai/config.js';
+import { buildServerAttemptLog } from '../server/ai/metrics.js';
 import { createInMemoryPolicy } from '../server/ai/policy.js';
 import { routeHybridAnalysis } from '../server/ai/router.js';
 import {
@@ -186,12 +187,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
   });
 
+  const startedAt = Date.now();
   try {
     const result = await routeHybridAnalysis(payload, {
       config,
       policy: sharedPolicy,
       externalSignal: abortController.signal,
     });
+    console.info(JSON.stringify(buildServerAttemptLog(result, Date.now() - startedAt)));
     const httpCode = result.status === 'rate_limited' ? 429 : 200;
     sendJson(res, httpCode, result);
   } catch {

@@ -247,4 +247,56 @@ test.describe('Opt-in AI-assisted consent & fallback flow', () => {
     await expect(page.getByTestId('staged-suggestions-card')).toBeVisible();
     await expect(page.getByTestId('ai-coverage-warning')).toHaveCount(0);
   });
+
+  test('shows verified and rejected counts with reasons, and rejected claims never become applicable', async ({ page }) => {
+    await page.route('**/api/analyze', async (route) => {
+      const reqBody = route.request().postDataJSON() as { requestId: string };
+      const row = (over: Record<string, unknown>) => ({
+        field: 'feature',
+        subject: 'map',
+        phase: 'launch',
+        polarity: 'included',
+        value: 'map',
+        segmentId: 0,
+        quote: 'map',
+        question: '',
+        ...over,
+      });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          requestId: reqBody.requestId,
+          schemaVersion: '1.0',
+          status: 'ok',
+          provider: 'groq',
+          candidates: [
+            row({}),
+            row({ subject: 'chat', value: 'live chat', quote: 'Add live chat' }),
+            row({ subject: 'chat', value: 'chat', segmentId: 99 }),
+          ],
+          gaps: [],
+          diagnostics: [],
+          partialCoverage: false,
+        }),
+      });
+    });
+
+    await page.goto('/');
+    await page.getByTestId('sample-button').click();
+    await page.getByTestId('mode-assisted').click();
+    await page.getByTestId('analyze-button').click();
+    await page.getByTestId('consent-send-button').click();
+
+    const card = page.getByTestId('staged-suggestions-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByTestId('ai-verified-count')).toHaveText('1 verified');
+    await expect(card.getByTestId('ai-rejected-count')).toHaveText('2 rejected');
+    const reasons = card.getByTestId('ai-rejected-reasons');
+    await expect(reasons).toContainText('The quoted words are not in the request.');
+    await expect(reasons).toContainText('does not exist');
+    await expect(card.getByTestId('ai-view-source')).toBeVisible();
+    await expect(card.locator('[data-testid^="suggestion-"]')).toHaveCount(1);
+    await expect(card).not.toContainText('live chat');
+  });
 });

@@ -124,6 +124,10 @@ export interface AiRunBanner {
   message: string | null;
   reasonCode?: string;
   rejectedCount?: number;
+  /** Claims whose quote was found in the source and that passed every evidence check. */
+  verifiedCount?: number;
+  /** Why claims were rejected, grouped by code. Codes only, never message text. */
+  rejectedReasons?: { code: string; count: number }[];
   partialCoverage?: boolean;
 }
 

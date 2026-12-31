@@ -106,6 +106,8 @@ export function reconcileHybridSuggestions(args: {
 
   for (const item of anchored) {
     const { candidate, span, clauseSpan, downgraded, downgradeReason } = item;
+    // Show the reviewer the exact original words, not the model's copy of them.
+    const quote = item.originalQuote ?? candidate.quote;
     const tKey = topicKey({
       field: candidate.field,
       subject: candidate.subject,
@@ -155,7 +157,7 @@ export function reconcileHybridSuggestions(args: {
                 : ''),
           finding: exactMatch.finding,
           category,
-          quote: candidate.quote,
+          quote,
           reason: `Corroborated by ${provider} with exact quote match.`,
           clauseSpan,
           selected: true,
@@ -188,7 +190,7 @@ export function reconcileHybridSuggestions(args: {
           (conflicting.finding.kind === 'confirmed' ? conflicting.finding.value : ''),
         finding: unclearFinding,
         category,
-        quote: candidate.quote,
+        quote,
         reason: unclearFinding.reason,
         ...(candidate.question ? { questionTemplate: candidate.question } : {}),
         clauseSpan,
@@ -224,7 +226,7 @@ export function reconcileHybridSuggestions(args: {
       action: 'add',
       finding: newFinding,
       category,
-      quote: candidate.quote,
+      quote,
       reason:
         newFinding.kind === 'unclear'
           ? newFinding.reason

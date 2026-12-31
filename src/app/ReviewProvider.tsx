@@ -62,7 +62,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient,
   const clipboardAdapter = useMemo(() => clipboard ?? createBrowserClipboardAdapter(), [clipboard]);
   const apiClient = useMemo(() => analysisClient ?? createAnalysisClient(), [analysisClient]);
 
-  const { startAssistedRun, cancelRun } = useAnalysisRun(apiClient, dispatch);
+  const { startAssistedRun, cancelRun, cancelUnlessCurrent } = useAnalysisRun(apiClient, dispatch);
 
   const repository = useMemo(
     () =>
@@ -94,6 +94,16 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient,
       cancelRun();
     }
   }, [state.isStale, state.analyzedSource, state.sessionId, state.analysisMode, cancelRun]);
+
+  // A run only survives while the review it was started for is still the open one (source, profile, session).
+  useEffect(() => {
+    cancelUnlessCurrent({
+      sessionId: state.sessionId,
+      revision: state.revision,
+      profileId: state.analyzedProfileId,
+      profileVersion: state.analyzedProfileVersion,
+    });
+  }, [state.sessionId, state.revision, state.analyzedProfileId, state.analyzedProfileVersion, cancelUnlessCurrent]);
 
   const runAnalysis = useCallback(
     (sourceOverride?: string, profileOverride?: ProfileId, navigateToReview = false): AnalysisResult | null => {
@@ -209,6 +219,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient,
         profileId: localResult.profileId,
         profileVersion: localResult.profileVersion,
         source: state.draftSource,
+        consented: true,
         localDecisions: localResult.decisions,
       });
       return;
@@ -225,6 +236,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient,
         getProfileVersion(state.analyzedProfileId ?? state.profileId) ??
         '',
       source: state.analyzedSource,
+      consented: true,
       localDecisions: decisions,
     });
   }, [runAnalysis, startAssistedRun, state]);
