@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useReview } from '../../app/ReviewProvider';
 import { countCodePoints, validateSourceInput } from '../../domain/evidence';
 import { MAX_SOURCE_CODE_POINTS, type ProfileId } from '../../domain/types';
+import { UndoReviewBar, ResetImpact } from './UndoReviewBar';
 import { getProfileVersion, PROFILE_REGISTRY, SAMPLE_PROFILE_ID } from '../../profiles/registry';
 
 const SAMPLE_CAFE_REQUEST =
@@ -175,6 +176,7 @@ export function IntakePane() {
         <div className="banner banner-warning" role="status" data-testid="stale-banner">
           <span>
             <strong>Source or project type changed.</strong> Previous outputs are blocked until you review again or cancel.
+            <ResetImpact />
           </span>
           <div style={{ display: 'flex', gap: 8 }}>
             <button
@@ -196,6 +198,8 @@ export function IntakePane() {
           </div>
         </div>
       )}
+
+      <UndoReviewBar />
 
       <div className="request-actions">
         <div className="segmented" role="radiogroup" aria-label="Analysis mode">

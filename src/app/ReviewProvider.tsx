@@ -9,6 +9,7 @@ import { getProfileVersion } from '../profiles/registry';
 import { loadProfile } from '../profiles/schema';
 import type { ReviewAction, ReviewState } from '../review/actions';
 import { createInitialReviewState, reviewReducer } from '../review/reducer';
+import { isUnchangedReanalysis } from '../review/snapshot';
 import { useAnalysisRun } from './useAnalysisRun';
 
 export interface ReviewContextValue {
@@ -17,6 +18,8 @@ export interface ReviewContextValue {
   runAnalysis: (sourceOverride?: string, profileOverride?: ProfileId, navigateToReview?: boolean) => AnalysisResult | null;
   requestAssistedRun: () => void;
   cancelAssistedRun: () => void;
+  /** Restore the review that the last changed rerun replaced. Aborts any AI work first. */
+  undoReanalysis: () => void;
   consentModalOpen: boolean;
   setConsentModalOpen: (open: boolean) => void;
   privacyModalOpen: boolean;
@@ -108,10 +111,17 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
 
       // H08 fix: reuse identical source/profile/version snapshot instead of wiping existing approvals & notes!
       if (
-        !state.isStale &&
-        state.analyzedSource === targetSource &&
-        state.analyzedProfileId === loadedProfile.profile.id &&
-        state.analyzedProfileVersion === loadedProfile.profile.version
+        isUnchangedReanalysis(
+          {
+            analyzedSource: state.analyzedSource,
+            isStale: state.isStale,
+            analyzedProfileId: state.analyzedProfileId,
+            analyzedProfileVersion: state.analyzedProfileVersion,
+          },
+          targetSource,
+          loadedProfile.profile.id,
+          loadedProfile.profile.version,
+        )
       ) {
         if (navigateToReview) {
           dispatch({ type: 'SET_VIEW', sessionId: activeSession, view: 'review' });
@@ -209,6 +219,12 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
     dispatch({ type: 'KEEP_LOCAL', sessionId: state.sessionId });
   }, [cancelRun, state.sessionId]);
 
+  const undoReanalysis = useCallback(() => {
+    // Abort first: the restored review gets a fresh session, so even a late result cannot attach to it.
+    cancelRun();
+    dispatch({ type: 'UNDO_REANALYSIS', sessionId: state.sessionId });
+  }, [cancelRun, state.sessionId]);
+
   const jumpToSource = useCallback(() => {
     const el = focusSourceRef.current;
     if (el) {
@@ -234,6 +250,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
       runAnalysis,
       requestAssistedRun,
       cancelAssistedRun,
+      undoReanalysis,
       consentModalOpen,
       setConsentModalOpen,
       privacyModalOpen,
@@ -249,6 +266,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
       runAnalysis,
       requestAssistedRun,
       cancelAssistedRun,
+      undoReanalysis,
       consentModalOpen,
       privacyModalOpen,
       clipboardAdapter,

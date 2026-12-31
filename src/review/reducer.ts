@@ -3,6 +3,7 @@ import { LAUNCH_CUE_RE, PHASE_TWO_CUE_RE } from '../domain/phase';
 import { extractQuantitiesAndCurrencies, findScopeConflicts, isGroundedInRefs } from '../domain/invariants';
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
+import { makeUndoRecord, restoreFromSnapshot, takeReviewSnapshot } from './snapshot';
 import { findQuestionGroup, selectQuestionPartition } from './questionGroups';
 import { selectCoverage } from './selectors';
 
@@ -97,6 +98,7 @@ export function createInitialReviewState(sessionId = 1): ReviewState {
     outputMode: 'questions',
     hasWork: false,
     lastErrorCode: null,
+    undo: null,
   };
 }
 
@@ -245,6 +247,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     }
 
     case 'ANALYZE_COMMIT': {
+      const previous = takeReviewSnapshot(state);
       const byId: Record<string, Decision> = {};
       const orderedIds: string[] = [];
       for (const decision of action.result.decisions) {
@@ -259,7 +262,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
           ? firstWithRef.finding.refs[0]
           : null;
 
-      return {
+      const committed: ReviewState = {
         ...state,
         view: action.navigateToReview ? 'review' : state.view,
         draftSource: action.source,
@@ -291,6 +294,29 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         lastErrorCode: null,
         hasWork: true,
         announcement: `Analysis complete: ${orderedIds.length} review items found (all pending verification).`,
+      };
+      return { ...committed, undo: previous ? makeUndoRecord(previous, committed) : null };
+    }
+
+    case 'UNDO_REANALYSIS': {
+      if (!state.undo) return state;
+      const restored = restoreFromSnapshot(state.undo.snapshot);
+      return {
+        ...state,
+        ...restored,
+        // A fresh generation makes every in-flight AI result and stale dispatch for the undone review a no-op.
+        sessionId: state.sessionId + 1,
+        isStale: false,
+        selectedDecisionId: null,
+        activeSpan: null,
+        activeRunId: null,
+        stagedSuggestions: [],
+        aiBanner: IDLE_AI_BANNER,
+        error: null,
+        lastErrorCode: null,
+        hasWork: true,
+        undo: null,
+        announcement: 'Restored your previous review with its decisions and source.',
       };
     }
 

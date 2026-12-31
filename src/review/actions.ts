@@ -13,6 +13,7 @@ import type {
   StagedSuggestion,
   UnclassifiedSentence,
 } from '../domain/types';
+import type { UndoRecord } from './snapshot';
 
 type WorkspaceView = 'request' | 'review' | 'output';
 
@@ -67,6 +68,8 @@ export interface ReviewState {
   hasWork: boolean;
   /** Last analysis error code (never logs raw text). */
   lastErrorCode: string | null;
+  /** The one previous review kept after a changed rerun. In memory only, never persisted, never chained. */
+  undo: UndoRecord | null;
 }
 
 export type ReviewAction =
@@ -84,6 +87,7 @@ export type ReviewAction =
       navigateToReview?: boolean;
     }
   | { type: 'CANCEL_SOURCE_CHANGE'; sessionId: number }
+  | { type: 'UNDO_REANALYSIS'; sessionId: number }
   | { type: 'AI_REQUESTED'; sessionId: number; runId: string }
   | {
       type: 'AI_STAGED';

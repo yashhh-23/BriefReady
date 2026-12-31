@@ -4,6 +4,7 @@ import { PrivacyModal } from './PrivacyModal';
 import { ReviewProvider, useReview } from './ReviewProvider';
 import { DecisionsPane } from '../features/decisions/DecisionsPane';
 import { IntakePane } from '../features/intake/IntakePane';
+import { ResetImpact, UndoReviewBar } from '../features/intake/UndoReviewBar';
 import { PreviewPane } from '../features/preview/PreviewPane';
 import { SourcePane } from '../features/source/SourcePane';
 
@@ -177,6 +178,7 @@ function WorkspaceShell() {
               <div className="banner banner-warning" role="status" data-testid="stale-banner" style={{ marginBottom: 20 }}>
                 <span>
                   <strong>Source or project type changed.</strong> Previous outputs are blocked until you re-run review or cancel.
+                  <ResetImpact />
                 </span>
                 <button
                   type="button"
@@ -188,6 +190,8 @@ function WorkspaceShell() {
                 </button>
               </div>
             )}
+
+            <UndoReviewBar />
 
             <div className={`review-grid ${mobileDetailOpen ? 'mobile-detail-open' : ''}`}>
               <SourcePane onCloseMobileDetail={() => setMobileDetailOpen(false)} />
