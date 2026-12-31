@@ -1,4 +1,5 @@
 import { getEnclosingClause, normalizeToken } from '../../domain/evidence';
+import { detectPhaseCue } from '../../domain/phase';
 import type { CandidateFinding, ReviewProfile, SentenceSegment, Span, Token } from '../../domain/types';
 import { tokenizeSentence } from '../tokenize';
 import { getCompiledProfileSets } from './profileCache';
@@ -384,7 +385,7 @@ export function splitIntoClauses(
     const uncertain = inquiry || optional || costInquiry || boundFree.some((t) => sets.uncertainSet.has(t.norm));
 
     let phase: 'launch' | 'phase_two' | 'later' = 'launch';
-    if (sets.phaseTwoNorms.some((t) => clauseNorm.includes(t))) phase = 'phase_two';
+    if (detectPhaseCue(clauseNorm, sets.phaseTwoNorms) === 'phase_two') phase = 'phase_two';
     else if (boundFree.some((t) => t.norm === 'later')) phase = 'later';
 
     const clauseObj: Clause = {

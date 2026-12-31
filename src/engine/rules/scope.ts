@@ -1,28 +1,12 @@
 import { normalizeToken } from '../../domain/evidence';
+import { NUMBER_WORD_ALT, isUnsupportedNumberWord, parseNumberText } from '../../domain/quantities';
 import type { CandidateFinding, ReviewProfile, Token } from '../../domain/types';
 import { isNegatedPossession, type Clause } from './polarity';
 import { findAssetObjectSpans } from './ownership';
 import { getCompiledProfileSets } from './profileCache';
 
-const NUMBER_WORDS: Record<string, number> = {
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  six: 6,
-  seven: 7,
-  eight: 8,
-  nine: 9,
-  ten: 10,
-  twelve: 12,
-  single: 1,
-};
-
 function parseNum(tok: Token): number | null {
-  if (/^\d+$/.test(tok.raw)) return Number.parseInt(tok.raw, 10);
-  const w = NUMBER_WORDS[tok.norm];
-  return w !== undefined ? w : null;
+  return parseNumberText(/^\d+$/.test(tok.raw) ? tok.raw : tok.norm);
 }
 
 const SITE_OBJECT =
@@ -43,6 +27,13 @@ const ABSENT_OBJECT_RE = new RegExp(
   `\\b(?:we|i)\\s+(?:(?:do\\s*n['\\u2019]?t|do\\s+not|don['\\u2019]t|dont|never)\\s+(?:currently\\s+|yet\\s+)?(?:have|own|got)|have\\s+no)\\s+${POSSESSION_DETERMINERS}(${ABSENT_WORD}(?:\\s+${ABSENT_WORD}){0,2})`,
   'gi',
 );
+
+/** Reason code of the question raised for an owned object that nothing asks to include. */
+export const EXISTING_ASSET_ASK = 'EXISTING_ASSET_INCLUSION_UNCLEAR';
+/** Inclusion wording that refers back to an owned object ("... and want it displayed"). */
+const INCLUDE_OWNED_RE = /\b(?:want|need|like|would\s+like|please)\b[^.!?]*\b(?:it|them)\b|\b(?:display|show|include|add|feature|put|place|use|keep|list)\s+(?:it|them)\b/i;
+/** A clause that only asks for an already-mentioned object to be shown ("Please display it."). */
+export const INCLUDE_PRONOUN_RE = /^\W*(?:(?:please|also|and)\s+)*(?:display|show|include|add|feature|put|place|use|keep|list)\s+(?:it|them|that|this)\b/i;
 
 export interface PossessionSpan {
   start: number;
@@ -161,14 +152,21 @@ export function extractScopeCandidates(
 
   // Dash ranges ("3-5 pages", "3–5 pages") are normalised exactly like "3 to 5 pages"; the tokenizer reads "3-5" as one token.
   const dashRangeSpans: Array<{ start: number; end: number }> = [];
-  const numAlt = `\\d+|${Object.keys(NUMBER_WORDS).join('|')}`;
+  const numAlt = `\\d+|${NUMBER_WORD_ALT}`;
   const dashRangeRe = new RegExp(`(?<![\\d/-])(${numAlt})\\s*[-\u2010-\u2015\u2212]\\s*(${numAlt})\\s+([A-Za-z]+)`, 'gi');
   let dm: RegExpExecArray | null;
   while ((dm = dashRangeRe.exec(clause.text)) !== null) {
     const unit = normalizeToken(dm[3]!);
     if (!unitSet.has(unit)) continue;
-    const lo = /^\d+$/.test(dm[1]!) ? Number.parseInt(dm[1]!, 10) : NUMBER_WORDS[normalizeToken(dm[1]!)]!;
-    const hi = /^\d+$/.test(dm[2]!) ? Number.parseInt(dm[2]!, 10) : NUMBER_WORDS[normalizeToken(dm[2]!)]!;
+    const absStart0 = clause.start + dm.index;
+    if (isUnsupportedNumberWord(dm[1]!, dm[2]!) && /^[A-Za-z]+\s*[-\u2010-\u2015\u2212]\s*[A-Za-z]+/.test(dm[0])) {
+      // "twenty-five pages" is one written number, not the range 20 to 5.
+      dashRangeSpans.push({ start: absStart0, end: absStart0 + dm[0].length });
+      candidates.push(unsupportedQuantity(clause, absStart0, absStart0 + dm[0].length, unit, phaseLabel, revision, clauseSpan));
+      continue;
+    }
+    const lo = parseNumberText(normalizeToken(dm[1]!))!;
+    const hi = parseNumberText(normalizeToken(dm[2]!))!;
     const absStart = clause.start + dm.index;
     const absEnd = absStart + dm[0].length;
     if (lo > hi) {
@@ -210,6 +208,18 @@ export function extractScopeCandidates(
     const t0 = tokens[i];
     if (!t0) continue;
     if (overlapsAny(t0.start, t0.end, dashRangeSpans)) continue;
+
+    // Written numbers the parser does not read ("thirty pages", "twenty five pages") stay visible for clarification
+    // instead of being dropped or read as only their last word.
+    if (isUnsupportedNumberWord(t0.norm, tokens[i + 1]?.norm)) {
+      const compound = t0.norm === 'twenty';
+      const unitTok = tokens[compound ? i + 2 : i + 1];
+      if (unitTok && unitSet.has(unitTok.norm)) {
+        candidates.push(unsupportedQuantity(clause, t0.start, unitTok.end, unitTok.norm, phaseLabel, revision, clauseSpan));
+        i += compound ? 2 : 1;
+        continue;
+      }
+    }
 
     // Range: "<num> to <num> <unit>"
     const n1 = parseNum(t0);
@@ -326,6 +336,9 @@ export function extractScopeCandidates(
   const assetObjectSpans = findAssetObjectSpans(clause.text, clause.start, profile.dictionaries);
   const usedDeliverableRanges: Array<{ start: number; end: number }> = [];
   const possessionSpans = findPossessionSpans(clause.text, clause.start);
+  // The same owned-object spans decide for deliverables and features: a thing the client already has is context, not work.
+  const ownedSpans = assetObjectSpans.filter((a) => a.actor === 'Existing');
+  const includesOwned = INCLUDE_OWNED_RE.test(clause.text);
   for (const pat of deliverablePatterns) {
     pat.re.lastIndex = 0;
     let m: RegExpExecArray | null;
@@ -380,6 +393,24 @@ export function extractScopeCandidates(
       if (overlapsAny(start, end, possessionSpans.filter((p) => p.absent))) continue;
       usedFeatureRanges.push({ start, end });
 
+      // "We have a logo and a menu": the menu exists already. It becomes a feature only with its own inclusion wording
+      // ("... and want it displayed"); otherwise the reviewer is asked whether it should appear.
+      if (!includesOwned && overlapsAny(start, end, ownedSpans)) {
+        candidates.push({
+          topic: { field: 'feature', subject: canonical, phase: phaseLabel },
+          kind: 'unclear',
+          value: canonical,
+          reason: `The client already has the ${canonical}. It is not added as new work unless it should appear on the site.`,
+          reasonCode: EXISTING_ASSET_ASK,
+          refs: [{ revision, start, end }],
+          clauseSpan,
+          category: 'scope',
+          questionTemplate: `You said you already have the ${canonical}. Should it appear on the new site?`,
+          sourceOrder: start,
+        });
+        continue;
+      }
+
       if (canonical === 'menu') hasMenu = true;
 
       candidates.push({
@@ -418,6 +449,31 @@ export function extractScopeCandidates(
     hasMenu,
     hasCopy,
     hasPhotos,
+  };
+}
+
+function unsupportedQuantity(
+  clause: Clause,
+  start: number,
+  end: number,
+  unit: string,
+  phaseLabel: 'launch' | 'phase_two',
+  revision: number,
+  clauseSpan: { revision: number; start: number; end: number },
+): CandidateFinding {
+  const text = sliceRange(clause, start, end);
+  const isPages = unit.startsWith('page');
+  return {
+    topic: { field: isPages ? 'page_count' : 'quantity', subject: isPages ? 'site' : unit, phase: phaseLabel },
+    kind: 'unclear',
+    value: text,
+    reason: `"${text}" uses a written number the tool does not read, so the quantity is kept for clarification.`,
+    reasonCode: 'QUANTITY_UNSUPPORTED',
+    refs: [{ revision, start, end }],
+    clauseSpan,
+    category: 'scope',
+    questionTemplate: `How many ${unit} do you need? "${text}" could not be read as a number. Please give it in digits.`,
+    sourceOrder: start,
   };
 }
 

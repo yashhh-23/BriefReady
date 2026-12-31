@@ -1,14 +1,11 @@
 import { canonicalSubject, getEnclosingClause, isValidSpan, normalizeToken, sliceSpan } from '../domain/evidence';
+import { LAUNCH_CUE_RE, PHASE_TWO_CUE_RE } from '../domain/phase';
 import { extractQuantitiesAndCurrencies, findScopeConflicts, isGroundedInRefs } from '../domain/invariants';
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
 import { findQuestionGroup, selectQuestionGroups } from './questionGroups';
 
 const IDLE_AI_BANNER = { status: 'idle' as const, provider: null, message: null };
-
-const PHASE_TWO_CUE_RE = /\b(?:phase\s*(?:two|2|ii)|second\s+phase|future\s+phase|next\s+phase|v2|version\s*2|after\s+launch|post[- ]launch)\b/i;
-
-const LAUNCH_CUE_RE = /\b(?:(?:at|for|before|on)\s+launch|phase\s*(?:one|1|i)|first\s+phase|launch\s+phase)\b/i;
 
 const spansOverlap = (a: Span, b: Span) => a.revision === b.revision && a.start < b.end && b.start < a.end;
 

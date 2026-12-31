@@ -23,19 +23,20 @@ export interface CompiledProfileSets {
   speakerLabelSet: Set<string>;
 }
 
-const cache = new Map<string, CompiledProfileSets>();
+/** Keyed by profile object identity, so a modified clone with the same id and version is never served stale tables. */
+const cache = new WeakMap<ReviewProfile, CompiledProfileSets>();
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**
- * Compile immutable sorted phrase tables and Sets once per validated profile (id + version).
+ * Compile immutable sorted phrase tables and Sets once per profile object.
+ * Profiles are treated as immutable once analysed; change a profile by creating a new object, not by mutating one.
  * Eliminates repeated O(d log d) sorting and regex construction inside every clause.
  */
 export function getCompiledProfileSets(profile: ReviewProfile): CompiledProfileSets {
-  const key = `${profile.id}@${profile.version}`;
-  const cached = cache.get(key);
+  const cached = cache.get(profile);
   if (cached) return cached;
 
   const d = profile.dictionaries;
@@ -69,6 +70,6 @@ export function getCompiledProfileSets(profile: ReviewProfile): CompiledProfileS
     speakerLabelSet: new Set(d.speakerLabels.map(normalizeToken)),
   };
 
-  cache.set(key, compiled);
+  cache.set(profile, compiled);
   return compiled;
 }

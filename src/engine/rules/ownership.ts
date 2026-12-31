@@ -1,5 +1,6 @@
 import { normalizeToken } from '../../domain/evidence';
 import type { CandidateFinding, ReviewProfile } from '../../domain/types';
+import { topicPhaseOf } from '../../domain/phase';
 import type { Clause } from './polarity';
 
 const ACTOR_RE_SRC =
@@ -102,7 +103,7 @@ export function extractOwnershipCandidates(
       }
     }
     candidates.push({
-      topic: { field: 'ownership', subject: asset, phase: 'launch' },
+      topic: { field: 'ownership', subject: asset, phase: topicPhaseOf(clause.phase) },
       kind: 'unclear',
       value: clause.text,
       reason: `Forwarded speaker label "${clause.speakerPrefix}:" detected. Confirm who owns "${asset}" before approving.`,
@@ -147,7 +148,7 @@ export function extractOwnershipCandidates(
     }
 
     candidates.push({
-      topic: { field: 'ownership', subject: canonicalAsset, phase: 'launch' },
+      topic: { field: 'ownership', subject: canonicalAsset, phase: topicPhaseOf(clause.phase) },
       kind: 'confirmed',
       scope: 'included',
       value,

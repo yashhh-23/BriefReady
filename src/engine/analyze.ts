@@ -8,12 +8,13 @@ import type {
   SegmenterAdapter,
   UnclassifiedSentence,
 } from '../domain/types';
+import { topicPhaseOf } from '../domain/phase';
 import { classifyToDecisions } from './classify';
 import { detectMissingGaps } from './gaps';
 import { groupCandidates } from './group';
 import { extractOwnershipCandidates } from './rules/ownership';
 import { splitIntoClauses } from './rules/polarity';
-import { extractScopeCandidates, findPossessionSpans } from './rules/scope';
+import { EXISTING_ASSET_ASK, INCLUDE_PRONOUN_RE, extractScopeCandidates, findPossessionSpans } from './rules/scope';
 import { detectPastDates, extractTimeAndCostCandidates } from './rules/time';
 import { segmentSource } from './segment';
 import { tokenizeSentence } from './tokenize';
@@ -122,6 +123,40 @@ function resolveBuildOne(
 }
 
 /**
+ * "We already have the menu. Please display it." The pronoun asks for the one owned object just mentioned. The earlier
+ * question about that object is replaced by a confirmed feature that quotes both sentences; several owned objects
+ * stay a question because "it" would be a guess.
+ */
+function resolveIncludePronoun(
+  clause: { text: string; start: number; phase: 'launch' | 'phase_two' | 'later' },
+  asks: CandidateFinding[],
+  all: CandidateFinding[],
+  revision: number,
+): CandidateFinding | null {
+  const m = INCLUDE_PRONOUN_RE.exec(clause.text);
+  if (!m) return null;
+  const live = asks.filter((a) => all.includes(a));
+  const subjects = new Set(live.map((a) => a.topic.subject));
+  if (subjects.size !== 1) return null;
+  const ask = live[0]!;
+  for (const a of live) all.splice(all.indexOf(a), 1);
+  const start = clause.start + m.index;
+  const end = start + m[0].length;
+  return {
+    topic: { field: 'feature', subject: ask.topic.subject, phase: topicPhaseOf(clause.phase) },
+    kind: 'confirmed',
+    scope: 'included',
+    value: ask.value,
+    reason: 'Named feature extracted from request clause.',
+    reasonCode: 'FEATURE_MATCH',
+    explanation: `"${m[0].trim()}" asks for the ${ask.value} the client said they already have.`,
+    refs: [ask.refs[0], { revision, start, end }],
+    category: 'scope',
+    sourceOrder: ask.sourceOrder,
+  };
+}
+
+/**
  * Pure pass 1–3 collector separated from finalisation so local and hybrid
  * candidate sets can share grouping, classification, and gap detection.
  */
@@ -155,6 +190,7 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
 
   let previousSentenceSubjects: string[] = [];
   let absentObjects: string[] = [];
+  let previousSentenceAsks: CandidateFinding[] = [];
 
   for (let i = 0; i < sentences.length; i++) {
     const seg = sentences[i]!;
@@ -184,6 +220,7 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
     allCandidates.push(...polarityResult.candidates);
 
     const sentenceAbsent: string[] = [];
+    const sentenceAsks: CandidateFinding[] = [];
     for (const clause of polarityResult.clauses) {
       for (const p of findPossessionSpans(clause.text, clause.start)) {
         if (p.absent) sentenceAbsent.push(p.object);
@@ -201,6 +238,14 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
       if (scopeRes.hasPhotos) hasPhotos = true;
 
       allCandidates.push(...scopeRes.candidates);
+      for (const c of scopeRes.candidates) if (c.reasonCode === EXISTING_ASSET_ASK) sentenceAsks.push(c);
+      if (clause.polarity === 'included' && !clause.uncertain && !clause.conditional && !clause.inquiry) {
+        const resolved = resolveIncludePronoun(clause, [...previousSentenceAsks, ...sentenceAsks], allCandidates, revision);
+        if (resolved) {
+          allCandidates.push(resolved);
+          if (resolved.topic.subject === 'menu') hasMenu = true;
+        }
+      }
       allCandidates.push(...extractTimeAndCostCandidates(clause, profile, revision, false));
       allCandidates.push(...extractOwnershipCandidates(clause, profile, revision, false));
 
@@ -213,6 +258,7 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
     }
 
     absentObjects = sentenceAbsent;
+    previousSentenceAsks = sentenceAsks;
     previousSentenceSubjects = featureSubjectsOf(allCandidates.slice(beforeCount));
 
     if (allCandidates.length === beforeCount) {

@@ -4916,23 +4916,23 @@
    {
     "id": "d-1-2",
     "finding": {
-     "kind": "unclear",
+     "kind": "confirmed",
      "topic": {
       "field": "budget",
-      "subject": "amount",
+      "subject": "project",
       "phase": "launch"
      },
      "refs": [
       {
        "revision": 1,
        "start": 27,
-       "end": 40
+       "end": 34
       }
      ],
-     "reason": "The amount \"₹50,000 and 5\" could not be read safely. Ask for the exact figure instead of guessing.",
-     "reasonCode": "UNPARSEABLE_AMOUNT",
-     "value": "₹50,000 and 5",
-     "questionTemplate": "What exact amount and currency did you mean by \"₹50,000 and 5\"?"
+     "scope": "included",
+     "value": "Budget: ₹50,000",
+     "reasonCode": "BUDGET_WITH_CURRENCY",
+     "explanation": "Preserved verbatim as \"₹50,000\"."
     },
     "review": "pending",
     "sourceOrder": 27,
@@ -4947,7 +4947,7 @@
      "end": 46
     },
     "spanQuotes": [
-     "₹50,000 and 5"
+     "₹50,000"
     ]
    },
    {
@@ -5041,17 +5041,6 @@
   "diagnostics": [],
   "questionGroups": [
    {
-    "id": "d-1-2",
-    "decisionIds": [
-     "d-1-2"
-    ],
-    "category": "scope",
-    "text": "What exact amount and currency did you mean by \"₹50,000 and 5\"?",
-    "generatedText": "What exact amount and currency did you mean by \"₹50,000 and 5\"?",
-    "hidden": false,
-    "conflict": false
-   },
-   {
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
@@ -5127,10 +5116,10 @@
    {
     "id": "d-1-2",
     "finding": {
-     "kind": "confirmed",
+     "kind": "unclear",
      "topic": {
       "field": "budget",
-      "subject": "project",
+      "subject": "currency",
       "phase": "launch"
      },
      "refs": [
@@ -5140,10 +5129,10 @@
        "end": 42
       }
      ],
-     "scope": "included",
-     "value": "Budget: USD 500 to INR 600",
-     "reasonCode": "BUDGET_WITH_CURRENCY",
-     "explanation": "Preserved verbatim as \"USD 500 to INR 600\"."
+     "reason": "\"USD 500 to INR 600\" names more than one currency in a single range. The figures are never compared across currencies, so the reviewer must say which currency applies.",
+     "reasonCode": "MIXED_CURRENCY_RANGE",
+     "value": "USD 500 to INR 600",
+     "questionTemplate": "Which currency applies to \"USD 500 to INR 600\"?"
     },
     "review": "pending",
     "sourceOrder": 24,
@@ -5202,6 +5191,17 @@
   "diagnostics": [],
   "questionGroups": [
    {
+    "id": "d-1-2",
+    "decisionIds": [
+     "d-1-2"
+    ],
+    "category": "scope",
+    "text": "Which currency applies to \"USD 500 to INR 600\"?",
+    "generatedText": "Which currency applies to \"USD 500 to INR 600\"?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
     "id": "d-1-3",
     "decisionIds": [
      "d-1-3"
@@ -5234,7 +5234,7 @@
    {
     "id": "d-1-1",
     "finding": {
-     "kind": "unclear",
+     "kind": "confirmed",
      "topic": {
       "field": "budget",
       "subject": "project",
@@ -5247,10 +5247,10 @@
        "end": 21
       }
      ],
-     "reason": "Multiple competing values were stated for \"project\" (launch). Resolve which one applies before exporting.",
-     "reasonCode": "COMPETING_VALUES",
+     "scope": "included",
      "value": "Budget: ₹50,000",
-     "questionTemplate": "Should project use \"Budget: ₹50,000\"?"
+     "reasonCode": "BUDGET_WITH_CURRENCY",
+     "explanation": "Preserved verbatim as \"₹50,000\"."
     },
     "review": "pending",
     "sourceOrder": 14,
@@ -5271,10 +5271,10 @@
    {
     "id": "d-1-2",
     "finding": {
-     "kind": "unclear",
+     "kind": "confirmed",
      "topic": {
-      "field": "budget",
-      "subject": "project",
+      "field": "price",
+      "subject": "recurring_cost",
       "phase": "launch"
      },
      "refs": [
@@ -5284,10 +5284,10 @@
        "end": 56
       }
      ],
-     "reason": "Multiple competing values were stated for \"project\" (launch). Resolve which one applies before exporting.",
-     "reasonCode": "COMPETING_VALUES",
-     "value": "Budget: ₹1,000 per month",
-     "questionTemplate": "Should project use \"Budget: ₹1,000 per month\"?"
+     "scope": "included",
+     "value": "Recurring cost: ₹1,000 per month",
+     "reasonCode": "RECURRING_COST",
+     "explanation": "\"₹1,000 per month\" repeats per month, so it is not the project fee."
     },
     "review": "pending",
     "sourceOrder": 40,
@@ -5328,28 +5328,6 @@
   "diagnostics": [],
   "questionGroups": [
    {
-    "id": "d-1-1",
-    "decisionIds": [
-     "d-1-1"
-    ],
-    "category": "scope",
-    "text": "Should project use \"Budget: ₹50,000\"?",
-    "generatedText": "Should project use \"Budget: ₹50,000\"?",
-    "hidden": false,
-    "conflict": false
-   },
-   {
-    "id": "d-1-2",
-    "decisionIds": [
-     "d-1-2"
-    ],
-    "category": "scope",
-    "text": "Should project use \"Budget: ₹1,000 per month\"?",
-    "generatedText": "Should project use \"Budget: ₹1,000 per month\"?",
-    "hidden": false,
-    "conflict": false
-   },
-   {
     "id": "d-1-3",
     "decisionIds": [
      "d-1-3"
@@ -5385,9 +5363,9 @@
       }
      ],
      "scope": "included",
-     "value": "Other amount (not the project budget): ₹5,000",
-     "reasonCode": "HISTORIC_AMOUNT",
-     "explanation": "\"₹5,000\" describes something other than project spend, so it never becomes the budget."
+     "value": "Previous budget (context only): ₹5,000",
+     "reasonCode": "PRIOR_BUDGET",
+     "explanation": "\"₹5,000\" was an earlier budget, so it never becomes the current budget."
     },
     "review": "pending",
     "sourceOrder": 11,
@@ -5410,8 +5388,8 @@
     "finding": {
      "kind": "confirmed",
      "topic": {
-      "field": "price",
-      "subject": "reference_amount",
+      "field": "budget",
+      "subject": "project",
       "phase": "launch"
      },
      "refs": [
@@ -5422,9 +5400,9 @@
       }
      ],
      "scope": "included",
-     "value": "Other amount (not the project budget): ₹20,000",
-     "reasonCode": "HISTORIC_AMOUNT",
-     "explanation": "\"₹20,000\" describes something other than project spend, so it never becomes the budget."
+     "value": "Budget: ₹20,000",
+     "reasonCode": "BUDGET_WITH_CURRENCY",
+     "explanation": "Preserved verbatim as \"₹20,000\"."
     },
     "review": "pending",
     "sourceOrder": 33,
@@ -5716,7 +5694,7 @@
    {
     "id": "d-1-2",
     "finding": {
-     "kind": "unclear",
+     "kind": "confirmed",
      "topic": {
       "field": "budget",
       "subject": "project",
@@ -5729,10 +5707,10 @@
        "end": 28
       }
      ],
-     "reason": "Multiple competing values were stated for \"project\" (launch). Resolve which one applies before exporting.",
-     "reasonCode": "COMPETING_VALUES",
+     "scope": "included",
      "value": "Budget: ₹10,000",
-     "questionTemplate": "Should project use \"Budget: ₹10,000\"?"
+     "reasonCode": "BUDGET_WITH_CURRENCY",
+     "explanation": "Preserved verbatim as \"₹10,000\"."
     },
     "review": "pending",
     "sourceOrder": 21,
@@ -5753,11 +5731,11 @@
    {
     "id": "d-1-3",
     "finding": {
-     "kind": "unclear",
+     "kind": "confirmed",
      "topic": {
       "field": "budget",
       "subject": "project",
-      "phase": "launch"
+      "phase": "phase_two"
      },
      "refs": [
       {
@@ -5766,10 +5744,10 @@
        "end": 54
       }
      ],
-     "reason": "Multiple competing values were stated for \"project\" (launch). Resolve which one applies before exporting.",
-     "reasonCode": "COMPETING_VALUES",
+     "scope": "included",
      "value": "Budget: ₹20,000",
-     "questionTemplate": "Should project use \"Budget: ₹20,000\"?"
+     "reasonCode": "BUDGET_WITH_CURRENCY",
+     "explanation": "Preserved verbatim as \"₹20,000\"."
     },
     "review": "pending",
     "sourceOrder": 47,
@@ -5827,28 +5805,6 @@
   "unclassified": [],
   "diagnostics": [],
   "questionGroups": [
-   {
-    "id": "d-1-2",
-    "decisionIds": [
-     "d-1-2"
-    ],
-    "category": "scope",
-    "text": "Should project use \"Budget: ₹10,000\"?",
-    "generatedText": "Should project use \"Budget: ₹10,000\"?",
-    "hidden": false,
-    "conflict": false
-   },
-   {
-    "id": "d-1-3",
-    "decisionIds": [
-     "d-1-3"
-    ],
-    "category": "scope",
-    "text": "Should project use \"Budget: ₹20,000\"?",
-    "generatedText": "Should project use \"Budget: ₹20,000\"?",
-    "hidden": false,
-    "conflict": false
-   },
    {
     "id": "d-1-4",
     "decisionIds": [
@@ -5918,7 +5874,7 @@
      "topic": {
       "field": "ownership",
       "subject": "photos",
-      "phase": "launch"
+      "phase": "phase_two"
      },
      "refs": [
       {
@@ -6112,7 +6068,7 @@
    {
     "id": "d-1-4",
     "finding": {
-     "kind": "confirmed",
+     "kind": "unclear",
      "topic": {
       "field": "feature",
       "subject": "menu",
@@ -6125,10 +6081,10 @@
        "end": 42
       }
      ],
-     "scope": "included",
+     "reason": "The client already has the menu. It is not added as new work unless it should appear on the site.",
+     "reasonCode": "EXISTING_ASSET_INCLUSION_UNCLEAR",
      "value": "menu",
-     "reasonCode": "FEATURE_MATCH",
-     "explanation": "Exact quote \"menu\" names a requested feature."
+     "questionTemplate": "You said you already have the menu. Should it appear on the new site?"
     },
     "review": "pending",
     "sourceOrder": 38,
@@ -6186,6 +6142,17 @@
   "unclassified": [],
   "diagnostics": [],
   "questionGroups": [
+   {
+    "id": "d-1-4",
+    "decisionIds": [
+     "d-1-4"
+    ],
+    "category": "scope",
+    "text": "You said you already have the menu. Should it appear on the new site?",
+    "generatedText": "You said you already have the menu. Should it appear on the new site?",
+    "hidden": false,
+    "conflict": false
+   },
    {
     "id": "d-1-5",
     "decisionIds": [
@@ -6377,10 +6344,42 @@
   "id": "X-eleven",
   "profile": "website",
   "truncatedMatches": false,
-  "suggestedProfile": "general",
+  "suggestedProfile": "website",
   "decisions": [
    {
     "id": "d-1-1",
+    "finding": {
+     "kind": "confirmed",
+     "topic": {
+      "field": "page_count",
+      "subject": "site",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 8,
+       "end": 20
+      }
+     ],
+     "scope": "included",
+     "value": "eleven pages (launch)",
+     "reasonCode": "PAGE_COUNT",
+     "explanation": "Scoped to launch so separate phases never merge or sum."
+    },
+    "review": "pending",
+    "sourceOrder": 8,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "spanQuotes": [
+     "eleven pages"
+    ]
+   },
+   {
+    "id": "d-1-2",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -6396,28 +6395,624 @@
     "category": "scope",
     "origin": "auto",
     "spanQuotes": []
+   },
+   {
+    "id": "d-1-3",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "page_scope",
+      "subject": "page_list",
+      "phase": "launch"
+     },
+     "reason": "A page count or range was mentioned without listing the pages.",
+     "reasonCode": "PROFILE_REQUIRED_GAP"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "date",
+      "subject": "launch",
+      "phase": "launch"
+     },
+     "reason": "No exact launch date was stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "timing",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "acceptance",
+      "subject": "project",
+      "phase": "launch"
+     },
+     "reason": "No approval or launch acceptance criteria were stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP"
+    },
+    "review": "pending",
+    "sourceOrder": 100006,
+    "category": "acceptance",
+    "origin": "auto",
+    "spanQuotes": []
+   }
+  ],
+  "unclassified": [],
+  "diagnostics": [],
+  "questionGroups": [
+   {
+    "id": "d-1-2",
+    "decisionIds": [
+     "d-1-2"
+    ],
+    "category": "scope",
+    "text": "What should the final output or deliverable be?",
+    "generatedText": "What should the final output or deliverable be?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
+    "id": "d-1-3",
+    "decisionIds": [
+     "d-1-3"
+    ],
+    "category": "scope",
+    "text": "Which exact pages should be included at launch?",
+    "generatedText": "Which exact pages should be included at launch?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
+    "id": "d-1-4",
+    "decisionIds": [
+     "d-1-4"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "acceptance",
+    "text": "What will you check before approving it?",
+    "generatedText": "What will you check before approving it?",
+    "hidden": false,
+    "conflict": false
+   }
+  ]
+ },
+ {
+  "id": "X-between",
+  "profile": "website",
+  "truncatedMatches": false,
+  "suggestedProfile": "website",
+  "decisions": [
+   {
+    "id": "d-1-1",
+    "finding": {
+     "kind": "confirmed",
+     "topic": {
+      "field": "deliverable",
+      "subject": "site",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 8,
+       "end": 15
+      }
+     ],
+     "scope": "included",
+     "value": "website",
+     "reasonCode": "DELIVERABLE_MATCH",
+     "explanation": "Exact quote \"website\" names a deliverable in launch scope."
+    },
+    "review": "pending",
+    "sourceOrder": 8,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "spanQuotes": [
+     "website"
+    ]
+   },
+   {
+    "id": "d-1-2",
+    "finding": {
+     "kind": "confirmed",
+     "topic": {
+      "field": "budget",
+      "subject": "project",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 24,
+       "end": 51
+      }
+     ],
+     "scope": "included",
+     "value": "Budget: between ₹40,000 and ₹60,000",
+     "reasonCode": "BUDGET_WITH_CURRENCY",
+     "explanation": "Preserved verbatim as \"between ₹40,000 and ₹60,000\"."
+    },
+    "review": "pending",
+    "sourceOrder": 24,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "clauseSpan": {
+     "revision": 1,
+     "start": 17,
+     "end": 51
+    },
+    "spanQuotes": [
+     "between ₹40,000 and ₹60,000"
+    ]
+   },
+   {
+    "id": "d-1-3",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "date",
+      "subject": "launch",
+      "phase": "launch"
+     },
+     "reason": "No exact launch date was stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "timing",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "acceptance",
+      "subject": "project",
+      "phase": "launch"
+     },
+     "reason": "No approval or launch acceptance criteria were stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP"
+    },
+    "review": "pending",
+    "sourceOrder": 100006,
+    "category": "acceptance",
+    "origin": "auto",
+    "spanQuotes": []
+   }
+  ],
+  "unclassified": [],
+  "diagnostics": [],
+  "questionGroups": [
+   {
+    "id": "d-1-3",
+    "decisionIds": [
+     "d-1-3"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
+    "id": "d-1-4",
+    "decisionIds": [
+     "d-1-4"
+    ],
+    "category": "acceptance",
+    "text": "What will you check before approving it?",
+    "generatedText": "What will you check before approving it?",
+    "hidden": false,
+    "conflict": false
+   }
+  ]
+ },
+ {
+  "id": "X-same-phase-budget",
+  "profile": "website",
+  "truncatedMatches": false,
+  "suggestedProfile": "website",
+  "decisions": [
+   {
+    "id": "d-1-1",
+    "finding": {
+     "kind": "confirmed",
+     "topic": {
+      "field": "deliverable",
+      "subject": "site",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 8,
+       "end": 12
+      }
+     ],
+     "scope": "included",
+     "value": "site",
+     "reasonCode": "DELIVERABLE_MATCH",
+     "explanation": "Exact quote \"site\" names a deliverable in launch scope."
+    },
+    "review": "pending",
+    "sourceOrder": 8,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "spanQuotes": [
+     "site"
+    ]
+   },
+   {
+    "id": "d-1-2",
+    "finding": {
+     "kind": "unclear",
+     "topic": {
+      "field": "budget",
+      "subject": "project",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 21,
+       "end": 28
+      }
+     ],
+     "reason": "Multiple competing values were stated for \"project\" (launch). Resolve which one applies before exporting.",
+     "reasonCode": "COMPETING_VALUES",
+     "value": "Budget: ₹10,000",
+     "questionTemplate": "Should project use \"Budget: ₹10,000\"?"
+    },
+    "review": "pending",
+    "sourceOrder": 21,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "clauseSpan": {
+     "revision": 1,
+     "start": 14,
+     "end": 38
+    },
+    "spanQuotes": [
+     "₹10,000"
+    ]
+   },
+   {
+    "id": "d-1-3",
+    "finding": {
+     "kind": "unclear",
+     "topic": {
+      "field": "budget",
+      "subject": "project",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 47,
+       "end": 54
+      }
+     ],
+     "reason": "Multiple competing values were stated for \"project\" (launch). Resolve which one applies before exporting.",
+     "reasonCode": "COMPETING_VALUES",
+     "value": "Budget: ₹20,000",
+     "questionTemplate": "Should project use \"Budget: ₹20,000\"?"
+    },
+    "review": "pending",
+    "sourceOrder": 47,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "clauseSpan": {
+     "revision": 1,
+     "start": 40,
+     "end": 64
+    },
+    "spanQuotes": [
+     "₹20,000"
+    ]
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "date",
+      "subject": "launch",
+      "phase": "launch"
+     },
+     "reason": "No exact launch date was stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "timing",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "acceptance",
+      "subject": "project",
+      "phase": "launch"
+     },
+     "reason": "No approval or launch acceptance criteria were stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP"
+    },
+    "review": "pending",
+    "sourceOrder": 100006,
+    "category": "acceptance",
+    "origin": "auto",
+    "spanQuotes": []
+   }
+  ],
+  "unclassified": [],
+  "diagnostics": [],
+  "questionGroups": [
+   {
+    "id": "d-1-2",
+    "decisionIds": [
+     "d-1-2"
+    ],
+    "category": "scope",
+    "text": "Should project use \"Budget: ₹10,000\"?",
+    "generatedText": "Should project use \"Budget: ₹10,000\"?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
+    "id": "d-1-3",
+    "decisionIds": [
+     "d-1-3"
+    ],
+    "category": "scope",
+    "text": "Should project use \"Budget: ₹20,000\"?",
+    "generatedText": "Should project use \"Budget: ₹20,000\"?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
+    "id": "d-1-4",
+    "decisionIds": [
+     "d-1-4"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "acceptance",
+    "text": "What will you check before approving it?",
+    "generatedText": "What will you check before approving it?",
+    "hidden": false,
+    "conflict": false
+   }
+  ]
+ },
+ {
+  "id": "X-display-it",
+  "profile": "website",
+  "truncatedMatches": false,
+  "suggestedProfile": "website",
+  "decisions": [
+   {
+    "id": "d-1-1",
+    "finding": {
+     "kind": "confirmed",
+     "topic": {
+      "field": "deliverable",
+      "subject": "site",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 8,
+       "end": 15
+      }
+     ],
+     "scope": "included",
+     "value": "website",
+     "reasonCode": "DELIVERABLE_MATCH",
+     "explanation": "Exact quote \"website\" names a deliverable in launch scope."
+    },
+    "review": "pending",
+    "sourceOrder": 8,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "spanQuotes": [
+     "website"
+    ]
+   },
+   {
+    "id": "d-1-2",
+    "finding": {
+     "kind": "confirmed",
+     "topic": {
+      "field": "ownership",
+      "subject": "menu",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 17,
+       "end": 41
+      }
+     ],
+     "scope": "included",
+     "value": "Client already has menu",
+     "reasonCode": "EXISTING_ASSET",
+     "explanation": "Bound strictly to \"menu\" — does not assign ownership of other assets."
+    },
+    "review": "pending",
+    "sourceOrder": 17,
+    "category": "dependencies",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "spanQuotes": [
+     "We already have the menu"
+    ]
+   },
+   {
+    "id": "d-1-3",
+    "finding": {
+     "kind": "confirmed",
+     "topic": {
+      "field": "feature",
+      "subject": "menu",
+      "phase": "launch"
+     },
+     "refs": [
+      {
+       "revision": 1,
+       "start": 37,
+       "end": 41
+      },
+      {
+       "revision": 1,
+       "start": 43,
+       "end": 60
+      }
+     ],
+     "scope": "included",
+     "value": "menu",
+     "reasonCode": "FEATURE_MATCH",
+     "explanation": "\"Please display it\" asks for the menu the client said they already have."
+    },
+    "review": "pending",
+    "sourceOrder": 37,
+    "category": "scope",
+    "origin": "auto",
+    "provenance": [
+     "local"
+    ],
+    "spanQuotes": [
+     "menu",
+     "Please display it"
+    ]
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "date",
+      "subject": "launch",
+      "phase": "launch"
+     },
+     "reason": "No exact launch date was stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "timing",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "acceptance",
+      "subject": "project",
+      "phase": "launch"
+     },
+     "reason": "No approval or launch acceptance criteria were stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP"
+    },
+    "review": "pending",
+    "sourceOrder": 100006,
+    "category": "acceptance",
+    "origin": "auto",
+    "spanQuotes": []
    }
   ],
   "unclassified": [
    {
     "span": {
      "revision": 1,
-     "start": 0,
-     "end": 41
+     "start": 43,
+     "end": 61
     },
-    "text": "We need eleven pages and twelve products."
+    "text": "Please display it."
    }
   ],
   "diagnostics": [],
   "questionGroups": [
    {
-    "id": "d-1-1",
+    "id": "d-1-4",
     "decisionIds": [
-     "d-1-1"
+     "d-1-4"
     ],
-    "category": "scope",
-    "text": "What should the final output or deliverable be?",
-    "generatedText": "What should the final output or deliverable be?",
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "acceptance",
+    "text": "What will you check before approving it?",
+    "generatedText": "What will you check before approving it?",
     "hidden": false,
     "conflict": false
    }

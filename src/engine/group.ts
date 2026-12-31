@@ -1,4 +1,5 @@
 import { normalizeToken } from '../domain/evidence';
+import { findCurrencies } from '../domain/quantities';
 import { topicKey, type CandidateFinding, type ProviderId, type Span } from '../domain/types';
 
 export interface GroupedCandidate extends CandidateFinding {
@@ -12,6 +13,20 @@ function spanKey(s: Span): string {
 
 function subjectPhaseKey(item: CandidateFinding): string {
   return `${normalizeToken(item.topic.subject)}|${item.topic.phase}`;
+}
+
+const PERIOD_IN_VALUE_RE = /\b(?:per|a|every|each)\s+(month|year|annum|week|quarter)\b|\b(monthly|yearly|annually|quarterly|weekly)\b/i;
+
+/**
+ * Candidates compete only within the same topic and phase. Budgets also need the same currency and billing period:
+ * "$500" and "₹50,000" are never compared as raw figures, and a monthly figure never competes with a one-off one.
+ */
+function comparisonKey(item: CandidateFinding): string {
+  const base = topicKey(item.topic);
+  if (item.topic.field !== 'budget') return base;
+  const currency = [...findCurrencies(item.value)].sort().join('+');
+  const period = PERIOD_IN_VALUE_RE.exec(item.value)?.[0]?.toLowerCase() ?? '';
+  return `${base}|${currency}|${period}`;
 }
 
 /**
@@ -111,7 +126,7 @@ export function groupCandidates(candidates: CandidateFinding[]): GroupedCandidat
 
   for (const item of deduped) {
     if (!singleValuedFields.has(item.topic.field)) continue;
-    const key = topicKey(item.topic);
+    const key = comparisonKey(item);
     const list = groupsByTopic.get(key) ?? [];
     list.push(item);
     groupsByTopic.set(key, list);

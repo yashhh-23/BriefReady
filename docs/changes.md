@@ -64,3 +64,12 @@
 - `isGroundedInRefs` no longer treats a value made only of weak words ("custom interactive site") as supported. Those words need a literal or stem match in the quote.
 - Manual tags are `reviewerAdded`: the original quote stays as the evidence, they are skipped by bulk confirm, and each needs its own Accept. The wording is checked with the same validator and the row explanation says when it goes beyond the quote.
 - Manual tags inherit the phase from overlapping decisions or phase cues in the selection or clause. The tag form has a phase override. Mixed phases create an open question. Subjects keep the full normalized label, and a duplicate attaches the quote to the existing row (the UI asks first).
+
+## Optimized fixings: money, phases, numbers, owned objects (audit 1.3, 1.6, 1.7, 1.8, 1.4 cache)
+
+- `src/domain/quantities.ts` is the one number parser and currency table. Scope rules, time rules, the evidence validator and hybrid matching all use it. "eleven" now reads like "11" (words go up to twenty); "thirty pages" or "twenty five pages" are kept as a question (`QUANTITY_UNSUPPORTED`). "Rs.", "rupees" and "INR" all normalize to `inr`. `$` normalizes to `usd` for matching only and the original wording is always kept.
+- Amounts are classified from their own phrase first. "and" joins a range only after "between", and a bare second endpoint followed by pages, weeks and similar units is refused. A range with two currencies asks which applies (`MIXED_CURRENCY_RANGE`). Recurring charges such as hosting are `RECURRING_COST`, separate from the project fee. "Budget was X last year, now Y" keeps X as `PRIOR_BUDGET` context and Y as the budget.
+- Budgets compete only within the same phase, currency and billing period.
+- The clause phase now reaches budgets, prices, dates and ownership facts. `src/domain/phase.ts` holds the phase cues shared by the engine, the manual-tag path and display.
+- An object the client already has ("We have a logo and a menu") is not also a feature. The reviewer is asked whether it should appear, unless inclusion wording follows ("Please display it.").
+- Compiled profile tables are cached by profile object (WeakMap). `loadProfile` validates and freezes each bundled profile once; a changed profile must be a new object.

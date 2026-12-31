@@ -5,6 +5,7 @@ import {
   isEligibleForFacts,
 } from '../domain/invariants';
 import type { ScopeConflict } from '../domain/invariants';
+import { PHASE_TWO_CUE_RE } from '../domain/phase';
 import type { Decision } from '../domain/types';
 import type { ReviewState } from './actions';
 
@@ -163,12 +164,10 @@ export function getDisplayWording(decision: Decision): string {
   return decision.finding.reason;
 }
 
-const PHASE_TEXT_RE = /\b(?:phase\s*(?:two|2|ii)|second\s+phase|future\s+phase|next\s+phase|v2|version\s*2|after\s+launch|post[- ]launch)\b/i;
-
 /** Wording with its phase made visible ("login (phase two)") so a later-phase item never reads as a launch item (P1-7). */
 export function getPhasedWording(decision: Decision, wording: string): string {
   const phase = decision.finding.topic.phase;
-  if (phase === 'phase_two' && !PHASE_TEXT_RE.test(wording)) return `${wording} (phase two)`;
+  if (phase === 'phase_two' && !PHASE_TWO_CUE_RE.test(wording)) return `${wording} (phase two)`;
   if (phase === 'later' && !/\blater\b/i.test(wording)) return `${wording} (later)`;
   return wording;
 }

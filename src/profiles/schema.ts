@@ -102,7 +102,29 @@ export function validateProfile(raw: unknown, expectedId: ProfileId): ProfileLoa
   return { ok: true, profile: parsed.data as ReviewProfile };
 }
 
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const v of Object.values(value)) deepFreeze(v);
+  }
+  return value;
+}
+
+const loadedProfiles = new Map<ProfileId, ProfileLoadResult>();
+
+/**
+ * Validate and freeze each bundled profile once. The same frozen object is returned on every call, so tables compiled
+ * for it (keyed by object identity) are reused, and nothing can mutate a profile after it was compiled.
+ * To analyse with a changed profile, validate a modified copy with {@link validateProfile}; it is a new object.
+ */
 export function loadProfile(id: ProfileId): ProfileLoadResult | ProfileLoadError {
+  const cached = loadedProfiles.get(id);
+  if (cached) return cached;
   const raw = id === 'website' ? websiteRaw : generalRaw;
-  return validateProfile(raw, id);
+  const result = validateProfile(raw, id);
+  if (result.ok) {
+    deepFreeze(result.profile);
+    loadedProfiles.set(id, result);
+  }
+  return result;
 }
