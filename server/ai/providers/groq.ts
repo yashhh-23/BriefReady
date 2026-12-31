@@ -32,6 +32,9 @@ export async function callGroq(args: AdapterCallArgs): Promise<ProviderAttemptRe
         model: config.model,
         temperature: 0,
         max_completion_tokens: MAX_OUTPUT_TOKENS,
+        // Keep reasoning token usage compact on Groq gpt-oss models so structured JSON
+        // completes well inside the 4s provider budget without hitting json_validate_failed.
+        ...(/gpt-oss/i.test(config.model) ? { reasoning_effort: 'low' } : {}),
         stream: false,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
