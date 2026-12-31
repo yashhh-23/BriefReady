@@ -134,6 +134,22 @@ export function IntakePane() {
         </div>
       )}
 
+      {state.suggestedProfile && state.suggestedProfile !== state.profileId && (
+        <div className="banner banner-info" role="status" data-testid="profile-suggestion-banner">
+          <span>
+            This message looks like a{' '}
+            <strong>{state.suggestedProfile === 'general' ? 'General project' : 'Website'}</strong> request.
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => runAnalysis(state.draftSource, state.suggestedProfile!, true)}
+          >
+            Switch &amp; re-review
+          </button>
+        </div>
+      )}
+
       {state.error && (
         <div className="banner banner-error" role="alert" data-testid="intake-error">
           <span>{state.error}</span>

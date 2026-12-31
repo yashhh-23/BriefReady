@@ -25,7 +25,12 @@ export function QuestionsEditor() {
   return (
     <div className="questions-editor-drawer" data-testid="question-list">
       {hasMore && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+            {showAll
+              ? `Showing all ${questions.length} questions`
+              : `Showing 5 of ${questions.length} questions (all ${questions.length} will be copied)`}
+          </span>
           <button
             type="button"
             className="link-btn"

@@ -13,12 +13,8 @@ function WorkspaceShell() {
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
   const hasAnalysis = state.analyzedSource !== null;
-  const projectTitle =
-    state.analyzedProfileId === 'general'
-      ? 'Project request'
-      : state.analyzedSource?.toLowerCase().includes('café') || state.analyzedSource?.toLowerCase().includes('cafe')
-        ? 'Café website'
-        : 'Website request';
+  // U05 fix: neutral title driven by project profile (no sample-specific café branch).
+  const projectTitle = state.analyzedProfileId === 'general' ? 'General project' : 'Website project';
 
   const handleNewRequest = () => {
     if (state.hasWork) {
@@ -36,10 +32,10 @@ function WorkspaceShell() {
 
   const stripText =
     state.view === 'request'
-      ? { tag: '01 / Request', hint: 'Paste a real request or load the café example without signing in.' }
+      ? { tag: '01 / Request', hint: 'Paste a real request or try the example without signing in.' }
       : state.view === 'review'
-        ? { tag: '02 / Evidence Review', hint: 'Select a row to see the exact words. Keep one decision expanded and tuck advanced actions into its menu.' }
-        : { tag: '03 / Copy and Share', hint: 'Keep internal reasons, model names and evidence offsets out of the message sent to the client.' };
+        ? { tag: '02 / Evidence Review', hint: 'Select any decision to verify the exact words in the original message.' }
+        : { tag: '03 / Copy and Share', hint: 'Review the plain-text wording before copying to send to your client.' };
 
   return (
     <div className="app-shell">
@@ -160,11 +156,9 @@ function WorkspaceShell() {
                 </h1>
                 <span className="review-meta">
                   {state.analyzedProfileId === 'general' ? 'General' : 'Website'} /{' '}
-                  {state.analysisMode === 'assisted' &&
-                  state.aiBanner.status !== 'fallback_local' &&
-                  state.aiBanner.status !== 'unavailable' &&
-                  state.aiBanner.status !== 'rate_limited' &&
-                  state.aiBanner.status !== 'policy_blocked'
+                  {state.aiBanner.status === 'ready' ||
+                  state.aiBanner.status === 'empty_ok' ||
+                  state.aiBanner.status === 'pending'
                     ? 'AI-assisted review'
                     : 'Local review'}
                 </span>

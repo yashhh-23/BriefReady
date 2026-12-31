@@ -27,9 +27,16 @@ export function PreviewPane() {
   const formatted = formatOutput(state, state.outputMode);
   const counts = selectDecisionCounts(state);
   const pendingFields = state.analyzedSource !== null ? selectPendingFields(state) : [];
+  const seenQ = new Set<string>();
   const questions = deriveQuestions(state)
     .map((q) => ({ ...q, text: q.text.trim() }))
-    .filter((q) => q.text.length > 0);
+    .filter((q) => {
+      if (q.text.length === 0) return false;
+      const key = q.text.toLowerCase();
+      if (seenQ.has(key)) return false;
+      seenQ.add(key);
+      return true;
+    });
   const activeMeta = OUTPUT_MODES.find((m) => m.id === state.outputMode) ?? OUTPUT_MODES[0]!;
 
   useEffect(() => {
@@ -144,11 +151,17 @@ export function PreviewPane() {
               <span>{formatted.blockReason}</span>
             </div>
           ) : state.outputMode === 'questions' ? (
-            <ol className="output-serif-list" data-testid="output-preview" aria-label="Formatted client questions">
-              {questions.map((q) => (
-                <li key={q.decisionId}>{q.text}</li>
-              ))}
-            </ol>
+            // U01 fix: include the exact "Questions for the client" heading that gets copied to clipboard!
+            <div data-testid="output-preview" aria-label="Formatted client questions">
+              <div style={{ fontWeight: 700, fontSize: '0.96rem', margin: '18px 0 6px', color: 'var(--ink)' }}>
+                Questions for the client
+              </div>
+              <ol className="output-serif-list" style={{ marginTop: 8 }}>
+                {questions.map((q) => (
+                  <li key={q.decisionId}>{q.text}</li>
+                ))}
+              </ol>
+            </div>
           ) : (
             <pre className="output-plain-pre" data-testid="output-preview" aria-label="Formatted plain-text preview">
               {formatted.text}

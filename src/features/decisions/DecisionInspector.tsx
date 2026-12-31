@@ -21,15 +21,16 @@ export function DecisionInspector({
 }: DecisionInspectorProps) {
   const { state, dispatch } = useReview();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [editMode, setEditMode] = useState<'value' | 'split' | 'note' | null>(null);
+  const [editMode, setEditMode] = useState<'value' | 'question' | 'split' | 'note' | null>(null);
   const [draft, setDraft] = useState('');
 
   const isOpenKind = decision.finding.kind === 'missing' || decision.finding.kind === 'unclear';
 
-  const openEdit = (mode: 'value' | 'split' | 'note') => {
+  const openEdit = (mode: 'value' | 'question' | 'split' | 'note') => {
     setMenuOpen(false);
     setEditMode(mode);
     if (mode === 'value') setDraft(getDisplayWording(decision));
+    else if (mode === 'question') setDraft(getQuestionText(decision));
     else if (mode === 'split') setDraft(getDisplayWording(decision).replace(/\s+and\s+/i, '\n'));
     else setDraft(decision.note ?? '');
   };
@@ -37,6 +38,8 @@ export function DecisionInspector({
   const handleSave = () => {
     if (editMode === 'value') {
       dispatch({ type: 'EDIT_VALUE', sessionId: state.sessionId, decisionId: decision.id, value: draft });
+    } else if (editMode === 'question') {
+      dispatch({ type: 'EDIT_QUESTION', sessionId: state.sessionId, decisionId: decision.id, text: draft });
     } else if (editMode === 'split') {
       const parts = draft.split(/\r?\n|;/).map((s) => s.trim()).filter(Boolean);
       if (parts.length >= 2) {
@@ -50,6 +53,12 @@ export function DecisionInspector({
     <div className="inspector-body" data-testid={`inspector-${decision.id}`}>
       {isOpenKind && decision.review !== 'dismissed' && (
         <p className="inspector-question">{getQuestionText(decision)}</p>
+      )}
+
+      {decision.unsupportedEdit && (
+        <p className="inspector-reason" style={{ color: 'var(--unclear)' }}>
+          Reviewer edit is not directly supported by the attached quote — stays outside the confirmed checklist.
+        </p>
       )}
 
       {decision.finding.kind === 'missing' && (
@@ -89,15 +98,23 @@ export function DecisionInspector({
           </button>
         ) : decision.finding.kind === 'missing' ? (
           <>
+            {/* U03 fix: Keep question stays consistent on missing & unclear (no unexpected navigation). */}
             <button
               type="button"
               className="btn btn-sm btn-primary"
-              onClick={() => dispatch({ type: 'SET_VIEW', sessionId: state.sessionId, view: 'output' })}
+              onClick={() =>
+                dispatch({
+                  type: 'HIDE_QUESTION',
+                  sessionId: state.sessionId,
+                  decisionId: decision.id,
+                  hidden: false,
+                })
+              }
             >
               Keep question
             </button>
-            <button type="button" className="btn btn-sm" onClick={() => openEdit('value')}>
-              Edit wording
+            <button type="button" className="btn btn-sm" onClick={() => openEdit('question')}>
+              Edit question
             </button>
             <button
               type="button"
@@ -112,13 +129,13 @@ export function DecisionInspector({
             <button
               type="button"
               className="btn btn-sm btn-primary"
-              disabled={state.isStale}
+              disabled={state.isStale || Boolean(decision.polarityConflict) || Boolean(decision.disputed)}
               onClick={() => dispatch({ type: 'ACCEPT', sessionId: state.sessionId, decisionId: decision.id })}
             >
               {decision.review === 'accepted' ? 'Question kept' : 'Keep question'}
             </button>
-            <button type="button" className="btn btn-sm" onClick={() => openEdit('value')}>
-              Edit wording
+            <button type="button" className="btn btn-sm" onClick={() => openEdit('question')}>
+              Edit question
             </button>
             <button
               type="button"
@@ -134,7 +151,7 @@ export function DecisionInspector({
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
-                disabled={state.isStale}
+                disabled={state.isStale || Boolean(decision.unsupportedEdit) || Boolean(decision.polarityConflict)}
                 onClick={() => dispatch({ type: 'ACCEPT', sessionId: state.sessionId, decisionId: decision.id })}
               >
                 Confirm
@@ -149,7 +166,7 @@ export function DecisionInspector({
               </button>
             )}
             <button type="button" className="btn btn-sm" onClick={() => openEdit('value')}>
-              Edit wording
+              Edit label
             </button>
             <button
               type="button"
@@ -162,7 +179,12 @@ export function DecisionInspector({
         )}
 
         {onOpenMobileSource && decision.finding.kind !== 'missing' && (
-          <button type="button" className="btn btn-sm mobile-detail-back" style={{ marginBottom: 0 }} onClick={onOpenMobileSource}>
+          <button
+            type="button"
+            className="btn btn-sm mobile-detail-back"
+            style={{ marginBottom: 0 }}
+            onClick={onOpenMobileSource}
+          >
             View quote
           </button>
         )}
@@ -180,6 +202,11 @@ export function DecisionInspector({
           </button>
           {menuOpen && (
             <div className="inspector-menu" role="menu">
+              {isOpenKind && (
+                <button type="button" role="menuitem" className="menu-item" onClick={() => openEdit('value')}>
+                  Edit label
+                </button>
+              )}
               {decision.finding.kind === 'confirmed' && (
                 <>
                   <button
@@ -192,7 +219,10 @@ export function DecisionInspector({
                         type: 'CHANGE_SCOPE',
                         sessionId: state.sessionId,
                         decisionId: decision.id,
-                        scope: decision.finding.kind === 'confirmed' && decision.finding.scope === 'included' ? 'excluded' : 'included',
+                        scope:
+                          decision.finding.kind === 'confirmed' && decision.finding.scope === 'included'
+                            ? 'excluded'
+                            : 'included',
                       });
                     }}
                   >
@@ -212,22 +242,40 @@ export function DecisionInspector({
                 </>
               )}
               {decision.finding.kind === 'unclear' && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    dispatch({
-                      type: 'CHANGE_SCOPE',
-                      sessionId: state.sessionId,
-                      decisionId: decision.id,
-                      scope: 'included',
-                    });
-                  }}
-                >
-                  Resolve as included
-                </button>
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      dispatch({
+                        type: 'CHANGE_SCOPE',
+                        sessionId: state.sessionId,
+                        decisionId: decision.id,
+                        scope: 'included',
+                      });
+                    }}
+                  >
+                    Resolve as included
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      dispatch({
+                        type: 'CHANGE_SCOPE',
+                        sessionId: state.sessionId,
+                        decisionId: decision.id,
+                        scope: 'excluded',
+                      });
+                    }}
+                  >
+                    Resolve as excluded
+                  </button>
+                </>
               )}
               {decision.finding.kind !== 'missing' && (
                 <>
@@ -256,7 +304,34 @@ export function DecisionInspector({
         </div>
       </div>
 
-      {editMode && (
+      {editMode === 'question' && (
+        <div className="edit-subpanel">
+          <label htmlFor={`eq-${decision.id}`} className="micro-label">
+            Edit client question (used directly in Output)
+          </label>
+          <input
+            id={`eq-${decision.id}`}
+            type="text"
+            className="inline-input"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setEditMode(null);
+              if (e.key === 'Enter') handleSave();
+            }}
+          />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-sm btn-primary" onClick={handleSave}>
+              Save question
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => setEditMode(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {editMode && editMode !== 'question' && (
         <EditFinding
           decision={decision}
           mode={editMode}

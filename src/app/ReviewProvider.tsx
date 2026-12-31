@@ -69,12 +69,12 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [state.hasWork]);
 
-  // Cancel any in-flight AI request whenever session clears or source/profile becomes stale.
+  // A08 fix: cancel any in-flight AI request whenever session clears, mode switches to local, or source/profile becomes stale.
   useEffect(() => {
-    if (state.isStale || state.analyzedSource === null) {
+    if (state.isStale || state.analyzedSource === null || state.analysisMode === 'local') {
       cancelRun();
     }
-  }, [state.isStale, state.analyzedSource, state.sessionId, cancelRun]);
+  }, [state.isStale, state.analyzedSource, state.sessionId, state.analysisMode, cancelRun]);
 
   const runAnalysis = useCallback(
     (sourceOverride?: string, profileOverride?: ProfileId, navigateToReview = false): AnalysisResult | null => {
@@ -101,6 +101,24 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
           sessionId: activeSession,
           message: loadedProfile.message,
           code: loadedProfile.code,
+        });
+        return null;
+      }
+
+      // H08 fix: reuse identical source/profile/version snapshot instead of wiping existing approvals & notes!
+      if (
+        !state.isStale &&
+        state.analyzedSource === targetSource &&
+        state.analyzedProfileId === loadedProfile.profile.id &&
+        state.analyzedProfileVersion === loadedProfile.profile.version
+      ) {
+        if (navigateToReview) {
+          dispatch({ type: 'SET_VIEW', sessionId: activeSession, view: 'review' });
+        }
+        dispatch({
+          type: 'ANNOUNCE',
+          sessionId: activeSession,
+          message: 'Message and project type are unchanged — kept your existing review decisions.',
         });
         return null;
       }
@@ -138,12 +156,24 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
         return null;
       }
     },
-    [cancelRun, state.draftSource, state.profileId, state.sessionId, state.revision, state.nextDecisionSeq, segmenterAdapter],
+    [
+      cancelRun,
+      state.draftSource,
+      state.profileId,
+      state.sessionId,
+      state.revision,
+      state.nextDecisionSeq,
+      state.isStale,
+      state.analyzedSource,
+      state.analyzedProfileId,
+      state.analyzedProfileVersion,
+      segmenterAdapter,
+    ],
   );
 
   const requestAssistedRun = useCallback(() => {
     setConsentModalOpen(false);
-    // Run local first if not yet analyzed or stale, otherwise reuse current snapshot.
+    // H10 fix: ALWAYS navigate to 02 Review in both branches of requestAssistedRun!
     if (state.analyzedSource === null || state.isStale) {
       const localResult = runAnalysis(undefined, undefined, true);
       if (!localResult) return;
@@ -158,6 +188,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
       return;
     }
 
+    dispatch({ type: 'SET_VIEW', sessionId: state.sessionId, view: 'review' });
     const decisions = state.orderedIds.map((id) => state.byId[id]).filter((d): d is NonNullable<typeof d> => Boolean(d));
     void startAssistedRun({
       sessionId: state.sessionId,

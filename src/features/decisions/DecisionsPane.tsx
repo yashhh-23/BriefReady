@@ -78,21 +78,9 @@ export function DecisionsPane({ onOpenMobileSource }: DecisionsPaneProps) {
     });
   };
 
+  // Atomic O(n) single-action bulk confirm (also skips conflicts & unverified edits!).
   const handleAcceptAllConfirmed = () => {
-    let acceptedCount = 0;
-    for (const d of decisions) {
-      if (d.review === 'pending' && d.finding.kind === 'confirmed') {
-        dispatch({ type: 'ACCEPT', sessionId: state.sessionId, decisionId: d.id });
-        acceptedCount++;
-      }
-    }
-    if (acceptedCount > 0) {
-      dispatch({
-        type: 'ANNOUNCE',
-        sessionId: state.sessionId,
-        message: `Accepted ${acceptedCount} evidence-backed ${acceptedCount === 1 ? 'item' : 'items'}.`,
-      });
-    }
+    dispatch({ type: 'ACCEPT_ALL_CONFIRMED', sessionId: state.sessionId });
   };
 
   return (
@@ -104,7 +92,7 @@ export function DecisionsPane({ onOpenMobileSource }: DecisionsPaneProps) {
           Review decisions
         </h2>
         <span className="decisions-summary" data-testid="counts-bar">
-          {reviewedCount} reviewed / {openCount} open
+          {reviewedCount} confirmed / {counts.pending} pending · {counts.openUnresolved} unresolved
         </span>
       </div>
 

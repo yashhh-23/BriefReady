@@ -15,6 +15,34 @@ export function StagedSuggestionsBar() {
         </div>
       )}
 
+      {(aiBanner.status === 'empty_ok' || (aiBanner.status === 'ready' && stagedSuggestions.length === 0)) && (
+        <div className="banner banner-success" role="status" data-testid="ai-empty-ok-banner">
+          <span>{aiBanner.message}</span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => dispatch({ type: 'KEEP_LOCAL', sessionId: state.sessionId })}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {aiBanner.status === 'unverifiable' && (
+        <div className="banner banner-warning" role="status" data-testid="ai-unverifiable-banner">
+          <span>
+            <strong>No verified AI items.</strong> {aiBanner.message}
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => dispatch({ type: 'KEEP_LOCAL', sessionId: state.sessionId })}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {(aiBanner.status === 'fallback_local' ||
         aiBanner.status === 'unavailable' ||
         aiBanner.status === 'rate_limited' ||

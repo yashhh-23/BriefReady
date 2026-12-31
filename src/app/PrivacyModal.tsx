@@ -3,16 +3,47 @@ import { useReview } from './ReviewProvider';
 
 export function PrivacyModal() {
   const { privacyModalOpen, setPrivacyModalOpen } = useReview();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (privacyModalOpen) closeBtnRef.current?.focus();
+    if (privacyModalOpen) {
+      returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      closeBtnRef.current?.focus();
+    } else if (returnFocusRef.current) {
+      returnFocusRef.current.focus();
+      returnFocusRef.current = null;
+    }
   }, [privacyModalOpen]);
 
+  // U02 fix: trap Tab/Shift+Tab inside dialog (even with a single focusable button) and support Escape.
   useEffect(() => {
     if (!privacyModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPrivacyModalOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPrivacyModalOpen(false);
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+        );
+        if (focusable.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = focusable[0]!;
+        const last = focusable[focusable.length - 1]!;
+        if (focusable.length === 1 || (e.shiftKey && document.activeElement === first)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -31,7 +62,7 @@ export function PrivacyModal() {
         if (e.target === e.currentTarget) setPrivacyModalOpen(false);
       }}
     >
-      <div className="modal-card">
+      <div className="modal-card" ref={dialogRef}>
         <h2 id="privacy-title" className="modal-title">
           Privacy &amp; data handling
         </h2>

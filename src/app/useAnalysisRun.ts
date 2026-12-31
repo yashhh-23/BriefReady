@@ -5,10 +5,6 @@ import { anchorProviderCandidates } from '../engine/hybrid/anchor';
 import { reconcileHybridSuggestions } from '../engine/hybrid/reconcile';
 import type { ReviewAction } from '../review/actions';
 
-/**
- * Manages a single cancellable remote AI analysis run per consent click.
- * Never fires inside render effects; aborts cleanly on cancel, clear, source change, or unmount.
- */
 export function useAnalysisRun(
   client: AnalysisClient,
   dispatch: React.Dispatch<ReviewAction>,
@@ -117,7 +113,7 @@ export function useAnalysisRun(
         return;
       }
 
-      const { anchored } = anchorProviderCandidates(args.source, args.revision, response.candidates);
+      const { anchored, rejected } = anchorProviderCandidates(args.source, args.revision, response.candidates);
       const suggestions = reconcileHybridSuggestions({
         existingDecisions: args.localDecisions,
         provider: response.provider,
@@ -125,6 +121,31 @@ export function useAnalysisRun(
         gaps: response.gaps,
         runId,
       });
+
+      // H05 fix: distinguish empty success, partial results, and unverifiable/rejected-all responses!
+      const allRejected = response.candidates.length > 0 && anchored.length === 0 && response.gaps.length === 0;
+      const status = allRejected
+        ? 'unverifiable'
+        : suggestions.length === 0
+          ? 'empty_ok'
+          : 'ready';
+
+      const parts: string[] = [];
+      if (allRejected) {
+        parts.push(
+          `${response.provider} returned ${rejected.length} claim(s), but none could be verified against the client’s exact words.`,
+        );
+      } else if (suggestions.length === 0) {
+        parts.push(`Checked by ${response.provider} — no extra changes proposed.`);
+      } else {
+        parts.push(`${suggestions.length} ${suggestions.length === 1 ? 'suggestion' : 'suggestions'} ready from ${response.provider}.`);
+      }
+      if (rejected.length > 0 && !allRejected) {
+        parts.push(`${rejected.length} unverifiable item(s) dropped.`);
+      }
+      if (response.partialCoverage) {
+        parts.push('Partial coverage — some rows were skipped.');
+      }
 
       dispatch({
         type: 'AI_STAGED',
@@ -134,12 +155,11 @@ export function useAnalysisRun(
         profileId: args.profileId,
         profileVersion: args.profileVersion,
         banner: {
-          status: 'ready',
+          status,
           provider: response.provider,
-          message:
-            suggestions.length > 0
-              ? `${suggestions.length} ${suggestions.length === 1 ? 'suggestion' : 'suggestions'} ready from ${response.provider}.`
-              : `Reviewed by ${response.provider} — no extra changes proposed.`,
+          message: parts.join(' '),
+          rejectedCount: rejected.length,
+          partialCoverage: response.partialCoverage,
         },
         suggestions,
       });

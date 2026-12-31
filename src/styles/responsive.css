@@ -5,7 +5,9 @@
   .topbar-inner {
     grid-template-columns: 1fr auto;
     min-height: 58px;
-    gap: 8px;
+    padding-top: 6px;
+    row-gap: 8px;
+    column-gap: 8px;
   }
   .step-tabs {
     grid-column: 1 / -1;

@@ -13,7 +13,9 @@ export interface DecisionRowProps {
 
 function getRowVisual(d: Decision): { tone: string; icon: string; status: string } {
   if (d.review === 'dismissed') return { tone: 'dismissed', icon: '–', status: 'Dismissed' };
+  if (d.polarityConflict) return { tone: 'unclear', icon: '!', status: 'Conflict' };
   if (d.disputed) return { tone: 'unclear', icon: '!', status: 'Disputed' };
+  if (d.unsupportedEdit) return { tone: 'unclear', icon: '!', status: 'Unverified edit' };
   if (d.finding.kind === 'missing') return { tone: 'missing', icon: '?', status: 'Missing' };
   if (d.finding.kind === 'unclear') return { tone: 'unclear', icon: '?', status: 'Unclear' };
   if (d.finding.scope === 'excluded') return { tone: 'excluded', icon: '✓', status: 'Excluded' };
