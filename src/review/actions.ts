@@ -4,6 +4,7 @@ import type {
   AnalysisResult,
   Decision,
   Diagnostic,
+  FeaturePhrase,
   OutputMode,
   ProfileId,
   QuestionCategory,
@@ -12,6 +13,8 @@ import type {
   StagedSuggestion,
   UnclassifiedSentence,
 } from '../domain/types';
+import type { RestorableDraft } from './restore';
+import type { UndoRecord } from './snapshot';
 
 type WorkspaceView = 'request' | 'review' | 'output';
 
@@ -44,6 +47,10 @@ export interface ReviewState {
   /** Currently selected evidence range in source view. */
   activeSpan: Span | null;
   unclassified: UnclassifiedSentence[];
+  /** Possible requirements from the analysed revision that no review item covered at analysis time. */
+  coveragePhrases: FeaturePhrase[];
+  /** Coverage item IDs the reviewer set aside. Per revision, recoverable, never part of any output. */
+  ignoredCoverageIds: string[];
   diagnostics: Diagnostic[];
   truncatedMatches: boolean;
   segmenterKind: 'intl' | 'fallback' | null;
@@ -62,6 +69,8 @@ export interface ReviewState {
   hasWork: boolean;
   /** Last analysis error code (never logs raw text). */
   lastErrorCode: string | null;
+  /** The one previous review kept after a changed rerun. In memory only, never persisted, never chained. */
+  undo: UndoRecord | null;
 }
 
 export type ReviewAction =
@@ -79,6 +88,7 @@ export type ReviewAction =
       navigateToReview?: boolean;
     }
   | { type: 'CANCEL_SOURCE_CHANGE'; sessionId: number }
+  | { type: 'UNDO_REANALYSIS'; sessionId: number }
   | { type: 'AI_REQUESTED'; sessionId: number; runId: string }
   | {
       type: 'AI_STAGED';
@@ -117,6 +127,16 @@ export type ReviewAction =
       /** When an equivalent row exists: 'attach' (default) adds the quote to it, 'separate' adds a new row anyway. */
       duplicate?: 'attach' | 'separate';
     }
+  | {
+      type: 'ADD_COVERAGE_ITEM';
+      sessionId: number;
+      itemId: string;
+      /** Defaults to the phrase's own stance, so a question or exclusion is never added as an inclusion. */
+      status?: 'included' | 'excluded' | 'unclear';
+      duplicate?: 'attach' | 'separate';
+    }
+  | { type: 'IGNORE_COVERAGE'; sessionId: number; itemId: string }
+  | { type: 'RESTORE_COVERAGE'; sessionId: number; itemId: string }
   | { type: 'ACCEPT'; sessionId: number; decisionId: string }
   | { type: 'ACCEPT_ALL_CONFIRMED'; sessionId: number }
   | { type: 'MARK_UNCLEAR'; sessionId: number; decisionId: string; reason?: string }
@@ -133,4 +153,5 @@ export type ReviewAction =
   | { type: 'MERGE_DECISIONS'; sessionId: number; primaryId: string; secondaryId: string }
   | { type: 'SET_OUTPUT_MODE'; sessionId: number; mode: OutputMode }
   | { type: 'ANNOUNCE'; sessionId: number; message: string }
+  | { type: 'RESTORE_DRAFT'; draft: RestorableDraft }
   | { type: 'CLEAR' };

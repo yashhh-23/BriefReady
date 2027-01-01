@@ -161,7 +161,7 @@ describe('audit 1.7: phases are carried through fact creation', () => {
     expect(budgets.every((d) => 'reasonCode' in d.finding && d.finding.reasonCode === 'COMPETING_VALUES')).toBe(true);
     const s = toState(src);
     expect(brief(s)).not.toMatch(/^- Budget: ₹10,000$/m);
-    expect(questions(s)).toContain('Should project use "Budget: ₹10,000"?');
+    expect(questions(s)).toContain('Which budget applies: "₹10,000" or "₹20,000"? Please give the exact amount if it is a different one.');
   });
 
   it('budgets in different currencies are not compared as raw figures', () => {

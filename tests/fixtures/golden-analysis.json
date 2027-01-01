@@ -305,7 +305,8 @@
     "text": "Who will supply the menu and prices?",
     "generatedText": "Who will supply the menu and prices?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-6",
@@ -316,7 +317,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-9",
@@ -327,7 +329,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -338,7 +341,8 @@
     "text": "Which website best shows the style you have in mind?",
     "generatedText": "Which website best shows the style you have in mind?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -417,7 +421,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-1",
@@ -428,7 +433,8 @@
     "text": "Which website best shows the style you have in mind?",
     "generatedText": "Which website best shows the style you have in mind?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -585,7 +591,8 @@
     "text": "Which date should the final deliverable be ready?",
     "generatedText": "Which date should the final deliverable be ready?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -596,7 +603,8 @@
     "text": "What will you check before approving the final work?",
     "generatedText": "What will you check before approving the final work?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -750,7 +758,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -761,7 +770,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -772,7 +782,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -945,7 +956,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -956,7 +968,8 @@
     "text": "Who will supply the menu and prices?",
     "generatedText": "Who will supply the menu and prices?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -967,7 +980,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-6",
@@ -978,7 +992,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -1108,7 +1123,8 @@
     "text": "Should \"Add chat if budget allows\" be included in this release or kept optional?",
     "generatedText": "Should \"Add chat if budget allows\" be included in this release or kept optional?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -1119,7 +1135,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -1130,7 +1147,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -1246,7 +1264,8 @@
     "text": "Should \"online ordering\" be planned for phase two or left out of scope? You wrote: \"Maybe add it later\"",
     "generatedText": "Should \"online ordering\" be planned for phase two or left out of scope? You wrote: \"Maybe add it later\"",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -1257,7 +1276,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -1376,24 +1396,15 @@
    {
     "id": "d-1-1",
     "decisionIds": [
-     "d-1-1"
-    ],
-    "category": "scope",
-    "text": "Should launch include \"three pages\"?",
-    "generatedText": "Should launch include \"three pages\"?",
-    "hidden": false,
-    "conflict": false
-   },
-   {
-    "id": "d-1-2",
-    "decisionIds": [
+     "d-1-1",
      "d-1-2"
     ],
     "category": "scope",
-    "text": "Should launch include \"five pages\"?",
-    "generatedText": "Should launch include \"five pages\"?",
+    "text": "Which page count applies to the site at launch: \"three pages\" or \"five pages\"? Please give the exact count if it is a different one.",
+    "generatedText": "Which page count applies to the site at launch: \"three pages\" or \"five pages\"? Please give the exact count if it is a different one.",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -1404,7 +1415,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -1415,7 +1427,8 @@
     "text": "Which exact pages should be included at launch?",
     "generatedText": "Which exact pages should be included at launch?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -1578,7 +1591,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -1589,7 +1603,8 @@
     "text": "Which exact pages should be included at launch?",
     "generatedText": "Which exact pages should be included at launch?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -1600,7 +1615,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-6",
@@ -1611,7 +1627,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -1727,7 +1744,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-1",
@@ -1739,7 +1757,8 @@
     "text": "Which date applies to launch: \"3 May 2027\" or \"7 May 2027\"? Please give the exact date if it is a different one.",
     "generatedText": "Which date applies to launch: \"3 May 2027\" or \"7 May 2027\"? Please give the exact date if it is a different one.",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -1874,7 +1893,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -1885,7 +1905,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -1996,7 +2017,8 @@
     "text": "Could you clarify the exact date and year meant by \"03/04\"?",
     "generatedText": "Could you clarify the exact date and year meant by \"03/04\"?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -2007,7 +2029,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -2118,7 +2141,8 @@
     "text": "\"29 February 2027\" is not a valid calendar date. Which date did you mean?",
     "generatedText": "\"29 February 2027\" is not a valid calendar date. Which date did you mean?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -2129,7 +2153,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -2240,7 +2265,8 @@
     "text": "What will you check before approving the final work?",
     "generatedText": "What will you check before approving the final work?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -2351,7 +2377,8 @@
     "text": "Which exact date should delivery be ready?",
     "generatedText": "Which exact date should delivery be ready?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -2362,7 +2389,8 @@
     "text": "What will you check before approving the final work?",
     "generatedText": "What will you check before approving the final work?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -2516,7 +2544,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -2527,7 +2556,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -2538,7 +2568,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -2668,7 +2699,8 @@
     "text": "Which currency applies to the \"20k\" budget?",
     "generatedText": "Which currency applies to the \"20k\" budget?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -2679,7 +2711,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -2690,7 +2723,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -2834,7 +2868,8 @@
     "text": "Which exact pages should be included at launch?",
     "generatedText": "Which exact pages should be included at launch?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -2845,7 +2880,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -2856,7 +2892,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -3000,7 +3037,8 @@
     "text": "Who will supply the menu and prices?",
     "generatedText": "Who will supply the menu and prices?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -3011,7 +3049,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -3022,7 +3061,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -3166,7 +3206,8 @@
     "text": "What should the final output or deliverable be?",
     "generatedText": "What should the final output or deliverable be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -3177,7 +3218,8 @@
     "text": "Which date should the final deliverable be ready?",
     "generatedText": "Which date should the final deliverable be ready?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -3188,7 +3230,8 @@
     "text": "What will you check before approving the final work?",
     "generatedText": "What will you check before approving the final work?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -3300,7 +3343,8 @@
     "text": "What should the final output or deliverable be?",
     "generatedText": "What should the final output or deliverable be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-1",
@@ -3312,7 +3356,8 @@
     "text": "Who will supply the images — the client or the agency?",
     "generatedText": "Who will supply the images — the client or the agency?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -3435,7 +3480,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -3446,7 +3492,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -3457,7 +3504,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -3633,7 +3681,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -3644,7 +3693,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -3756,7 +3806,8 @@
     "text": "Who will supply the menu and prices?",
     "generatedText": "Who will supply the menu and prices?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -3767,7 +3818,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -3778,7 +3830,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -3932,7 +3985,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -3943,7 +3997,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -3954,7 +4009,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -4079,7 +4135,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -4090,7 +4147,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -4227,7 +4285,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -4238,7 +4297,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -4249,7 +4309,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -4357,7 +4418,8 @@
     "text": "Which date should the final deliverable be ready?",
     "generatedText": "Which date should the final deliverable be ready?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -4368,7 +4430,8 @@
     "text": "What will you check before approving the final work?",
     "generatedText": "What will you check before approving the final work?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -4479,7 +4542,8 @@
     "text": "What will you check before approving the final work?",
     "generatedText": "What will you check before approving the final work?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -4785,7 +4849,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -4796,7 +4861,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -4926,7 +4992,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -4937,7 +5004,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -5118,7 +5186,8 @@
     "text": "Which exact pages should be included at launch?",
     "generatedText": "Which exact pages should be included at launch?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -5129,7 +5198,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-6",
@@ -5140,7 +5210,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -5270,7 +5341,8 @@
     "text": "Which currency applies to \"USD 500 to INR 600\"?",
     "generatedText": "Which currency applies to \"USD 500 to INR 600\"?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -5281,7 +5353,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -5292,7 +5365,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -5408,7 +5482,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -5524,7 +5599,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -5580,6 +5656,11 @@
        "revision": 1,
        "start": 17,
        "end": 27
+      },
+      {
+       "revision": 1,
+       "start": 31,
+       "end": 43
       }
      ],
      "reason": "\"Rs. 50,000\" is not tied to what the client will spend on this project, so it is not treated as the budget.",
@@ -5600,48 +5681,12 @@
      "end": 43
     },
     "spanQuotes": [
-     "Rs. 50,000"
-    ]
-   },
-   {
-    "id": "d-1-3",
-    "finding": {
-     "kind": "unclear",
-     "topic": {
-      "field": "budget",
-      "subject": "amount",
-      "phase": "launch"
-     },
-     "refs": [
-      {
-       "revision": 1,
-       "start": 31,
-       "end": 43
-      }
-     ],
-     "reason": "\"50000 rupees\" is not tied to what the client will spend on this project, so it is not treated as the budget.",
-     "reasonCode": "AMOUNT_NOT_TIED_TO_BUDGET",
-     "value": "50000 rupees",
-     "questionTemplate": "Is \"50000 rupees\" the budget for this project, or a different amount?"
-    },
-    "review": "pending",
-    "sourceOrder": 31,
-    "category": "scope",
-    "origin": "auto",
-    "provenance": [
-     "local"
-    ],
-    "clauseSpan": {
-     "revision": 1,
-     "start": 17,
-     "end": 43
-    },
-    "spanQuotes": [
+     "Rs. 50,000",
      "50000 rupees"
     ]
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-3",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -5660,7 +5705,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-4",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -5691,40 +5736,32 @@
     "text": "Is \"Rs. 50,000\" the budget for this project, or a different amount?",
     "generatedText": "Is \"Rs. 50,000\" the budget for this project, or a different amount?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "scope",
-    "text": "Is \"50000 rupees\" the budget for this project, or a different amount?",
-    "generatedText": "Is \"50000 rupees\" the budget for this project, or a different amount?",
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
-    "hidden": false,
-    "conflict": false
-   },
-   {
-    "id": "d-1-5",
-    "decisionIds": [
-     "d-1-5"
-    ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -5891,7 +5928,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -5902,7 +5940,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -6027,7 +6066,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -6038,7 +6078,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -6232,7 +6273,8 @@
     "text": "You said you already have the menu. Should it appear on the new site?",
     "generatedText": "You said you already have the menu. Should it appear on the new site?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -6243,7 +6285,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-6",
@@ -6254,7 +6297,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -6379,7 +6423,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -6390,7 +6435,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -6521,7 +6567,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -6532,7 +6579,8 @@
     "text": "Which exact pages should be included at launch?",
     "generatedText": "Which exact pages should be included at launch?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -6543,7 +6591,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -6554,7 +6603,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -6684,7 +6734,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -6695,7 +6746,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -6856,24 +6908,15 @@
    {
     "id": "d-1-2",
     "decisionIds": [
-     "d-1-2"
-    ],
-    "category": "scope",
-    "text": "Should project use \"Budget: ₹10,000\"?",
-    "generatedText": "Should project use \"Budget: ₹10,000\"?",
-    "hidden": false,
-    "conflict": false
-   },
-   {
-    "id": "d-1-3",
-    "decisionIds": [
+     "d-1-2",
      "d-1-3"
     ],
     "category": "scope",
-    "text": "Should project use \"Budget: ₹20,000\"?",
-    "generatedText": "Should project use \"Budget: ₹20,000\"?",
+    "text": "Which budget applies: \"₹10,000\" or \"₹20,000\"? Please give the exact amount if it is a different one.",
+    "generatedText": "Which budget applies: \"₹10,000\" or \"₹20,000\"? Please give the exact amount if it is a different one.",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -6884,7 +6927,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -6895,7 +6939,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -7067,7 +7112,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-5",
@@ -7078,7 +7124,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -7171,7 +7218,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -7182,7 +7230,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -7275,7 +7324,8 @@
     "text": "Which date should the final deliverable be ready?",
     "generatedText": "Which date should the final deliverable be ready?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -7286,7 +7336,8 @@
     "text": "What will you check before approving the final work?",
     "generatedText": "What will you check before approving the final work?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -7411,7 +7462,8 @@
     "text": "Which date should the final deliverable be ready?",
     "generatedText": "Which date should the final deliverable be ready?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -7422,7 +7474,8 @@
     "text": "What will you check before approving the final work?",
     "generatedText": "What will you check before approving the final work?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -7743,7 +7796,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-8",
@@ -7754,7 +7808,8 @@
     "text": "Who will supply the menu and prices?",
     "generatedText": "Who will supply the menu and prices?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-9",
@@ -7765,7 +7820,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-10",
@@ -7776,7 +7832,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -8089,7 +8146,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -8567,7 +8625,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -8578,7 +8637,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  },
@@ -9049,7 +9109,8 @@
     "text": "What should the final output or website be?",
     "generatedText": "What should the final output or website be?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-3",
@@ -9060,7 +9121,8 @@
     "text": "Which date should the site go live?",
     "generatedText": "Which date should the site go live?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    },
    {
     "id": "d-1-4",
@@ -9071,7 +9133,8 @@
     "text": "What will you check before approving it?",
     "generatedText": "What will you check before approving it?",
     "hidden": false,
-    "conflict": false
+    "conflict": false,
+    "overlap": false
    }
   ]
  }

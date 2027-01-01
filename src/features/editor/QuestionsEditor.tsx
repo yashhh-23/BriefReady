@@ -39,7 +39,7 @@ export function QuestionsEditor() {
 
       {visible.length === 0 ? (
         <div className="empty-state" data-testid="no-questions-state">
-          No open questions remain — no filler generated.
+          No open questions remain. No filler generated.
         </div>
       ) : (
         visible.map((q, idx) => (
@@ -118,6 +118,11 @@ export function QuestionsEditor() {
                 })
               }
             />
+            {q.overlap && (
+              <div className="micro-label" role="note" data-testid={`question-overlap-${idx}`}>
+                Two different questions were written for this topic. Both are kept. Edit the text to merge them.
+              </div>
+            )}
           </div>
         ))
       )}
@@ -125,7 +130,7 @@ export function QuestionsEditor() {
       {hiddenQuestions.length > 0 && (
         <div className="unclassified-list" data-testid="hidden-questions-box">
           <span className="micro-label">
-            Hidden prompts ({hiddenQuestions.length}) — fields stay open in brief
+            Hidden prompts ({hiddenQuestions.length}): fields stay open in brief
           </span>
           {hiddenQuestions.map((d) => (
             <div className="unclassified-row" key={d.id} data-testid="hidden-question-row">

@@ -135,6 +135,16 @@ export function extractQuantitiesAndCurrencies(text: string): { quantities: Set<
   return { quantities, currencies: findCurrencies(text) };
 }
 
+/**
+ * Identity of a stated amount: currency and numeric value, so "Rs. 50,000", "₹50000" and "50000 rupees" are equal and
+ * "₹1.5 lakh" equals "INR 150000". Null when the text holds no digits. Never converts between currencies.
+ */
+export function amountIdentity(text: string): string | null {
+  const { quantities, currencies } = extractQuantitiesAndCurrencies(text);
+  if (quantities.size === 0) return null;
+  return `${[...currencies].sort().join('+')}|${[...quantities].sort().join(',')}`;
+}
+
 /** True for tokens that are quantities or currency markers rather than meaningful words. */
 export function isNumericWord(tok: string): boolean {
   return /^\d+$/.test(tok) || tok in NUMBER_WORD_VALUES || tok in SCALE_MULTIPLIERS || normalizeCurrency(tok) !== undefined;

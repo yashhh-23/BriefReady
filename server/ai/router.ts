@@ -13,6 +13,7 @@ import {
   type ProviderName,
   type SourceSegment,
 } from '../../shared/analysis.js';
+import { createQuoteMatcher, type QuoteMatcher } from '../../shared/quoteMatch.js';
 import type { ServerAiConfig } from './config.js';
 import {
   createInMemoryPolicy,
@@ -129,9 +130,17 @@ function parseAndValidateOutput(rawText: string, maxSegmentId: number): {
   };
 }
 
-function hasVerbatimQuote(segments: readonly SourceSegment[], candidate: ProviderCandidate): boolean {
-  const seg = segments.find((s) => s.segmentId === candidate.segmentId);
-  return Boolean(seg && candidate.quote && seg.text.includes(candidate.quote));
+/**
+ * Same rule as the browser anchor (shared/quoteMatch): the quote must resolve to exactly one place inside
+ * its declared segment, exactly or after the allowed normalization. Ambiguous and absent quotes do not count.
+ */
+function hasVerbatimQuote(
+  matcher: QuoteMatcher,
+  segmentsById: ReadonlyMap<number, SourceSegment>,
+  candidate: ProviderCandidate,
+): boolean {
+  const seg = segmentsById.get(candidate.segmentId);
+  return Boolean(seg && matcher.match(seg, candidate.quote).status === 'found');
 }
 
 /**
@@ -175,6 +184,9 @@ export async function routeHybridAnalysis(
   }
 
   const segments = buildSourceSegments(payload.source);
+  const segmentsById = new Map(segments.map((seg) => [seg.segmentId, seg] as const));
+  // One matcher per request: normalized segment text is built at most once and discarded with the request.
+  const quoteMatcher = createQuoteMatcher();
   const maxSegmentId = segments.length > 0 ? segments.length - 1 : 0;
   const userPrompt = buildUserPrompt(profile, segments);
   const deadlineMs = clock() + policy.hardDeadlineMs;
@@ -224,6 +236,7 @@ export async function routeHybridAnalysis(
       budgetCharged = true;
     }
     attempted = true;
+    diagnostics.push(`${providerName.toUpperCase()}_ATTEMPTED`);
 
     const attemptTimeout = Math.min(policy.budgetsMs[providerName], remaining);
     const controller = new AbortController();
@@ -282,7 +295,7 @@ export async function routeHybridAnalysis(
     if (
       validated.candidates.length > 0 &&
       validated.gaps.length === 0 &&
-      !validated.candidates.some((c) => hasVerbatimQuote(segments, c))
+      !validated.candidates.some((c) => hasVerbatimQuote(quoteMatcher, segmentsById, c))
     ) {
       diagnostics.push(`${providerName.toUpperCase()}_UNSUPPORTED_QUOTES`);
       continue;

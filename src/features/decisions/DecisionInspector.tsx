@@ -57,12 +57,12 @@ export function DecisionInspector({
 
       {decision.unsupportedEdit && (
         <p className="inspector-reason" style={{ color: 'var(--unclear)' }}>
-          Reviewer edit is not directly supported by the attached quote — stays outside the confirmed checklist.
+          Reviewer edit is not directly supported by the attached quote, so it stays outside the confirmed checklist.
         </p>
       )}
 
       {decision.finding.kind === 'missing' && (
-        <p className="inspector-reason">No quote — {decision.finding.reason}</p>
+        <p className="inspector-reason">No quote: {decision.finding.reason}</p>
       )}
 
       {decision.finding.kind !== 'missing' && decision.finding.refs.length > 1 && state.analyzedSource && (

@@ -3,6 +3,7 @@ import { useReview } from '../../app/ReviewProvider';
 import { getEnclosingClause, sliceSpan } from '../../domain/evidence';
 import type { QuestionCategory, Span } from '../../domain/types';
 import { findManualDuplicate } from '../../review/reducer';
+import { CoveragePanel } from './CoveragePanel';
 
 export interface SourcePaneProps {
   onCloseMobileDetail?: () => void;
@@ -200,6 +201,8 @@ export function SourcePane({ onCloseMobileDetail }: SourcePaneProps) {
               </span>
             </div>
           ))}
+
+          <CoveragePanel />
 
           {manualError && (
             <div className="banner banner-error" role="alert">

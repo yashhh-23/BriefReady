@@ -1,5 +1,5 @@
 import { normalizeToken } from '../domain/evidence';
-import { findCurrencies } from '../domain/quantities';
+import { amountIdentity, findCurrencies } from '../domain/quantities';
 import { topicKey, type CandidateFinding, type ProviderId, type Span } from '../domain/types';
 
 export interface GroupedCandidate extends CandidateFinding {
@@ -16,6 +16,18 @@ function subjectPhaseKey(item: CandidateFinding): string {
 }
 
 const PERIOD_IN_VALUE_RE = /\b(?:per|a|every|each)\s+(month|year|annum|week|quarter)\b|\b(monthly|yearly|annually|quarterly|weekly)\b/i;
+
+/**
+ * Dedup identity of a candidate's value. Equivalent budget amounts ("Rs. 50,000", "50000 rupees") are one value, so
+ * two spellings of the same amount merge into one finding instead of competing.
+ */
+function valueIdentity(item: CandidateFinding): string {
+  if (item.topic.field === 'budget') {
+    const amount = amountIdentity(item.value);
+    if (amount !== null) return `${amount}|${PERIOD_IN_VALUE_RE.exec(item.value)?.[0]?.toLowerCase() ?? ''}`;
+  }
+  return normalizeToken(item.value.replace(/\s+/g, ' ').trim());
+}
 
 /**
  * Candidates compete only within the same topic and phase. Budgets also need the same currency and billing period:
@@ -41,7 +53,7 @@ export function groupCandidates(candidates: CandidateFinding[]): GroupedCandidat
 
   for (const cand of candidates) {
     const tKey = topicKey(cand.topic);
-    const valNorm = normalizeToken(cand.value.replace(/\s+/g, ' ').trim());
+    const valNorm = valueIdentity(cand);
     const vKey = `${tKey}||${cand.kind}||${cand.scope ?? ''}||${valNorm}`;
 
     const existing = byValueKey.get(vKey);

@@ -34,12 +34,13 @@ AI suggestions are only proposals. Each one must quote the source verbatim and p
 
 ## Privacy & Security Boundary
 
-- **Local only mode is 100% browser-side.** No message, note, or answer is sent anywhere, and nothing is written to `localStorage` / `sessionStorage`.
+- **Local only mode is 100% browser-side.** No message, note, or answer is sent anywhere, and nothing is written to `localStorage` / `sessionStorage`. The only thing that can be stored on your device is the opt-in draft described below.
 - **AI-assisted mode sends the pasted message** to `/api/analyze` and on to the first available provider. It only starts after you accept the consent dialog, and choosing "Keep it local" sends nothing. API keys exist only in server environment variables, never in the client bundle.
 - **No remote fonts or third-party assets.** Uses system fonts and an inline SVG favicon.
 - **Plain-text rendering only.** Pasted HTML markup (e.g., `<b>SALE</b>`) is rendered literally as escaped text; instruction-like prompt text is flagged (`PROMPT_INSTRUCTION_IGNORED`) and treated as untrusted content.
 - **Content Security Policy:** Configured in both [index.html](index.html) and [vercel.json](vercel.json) (`default-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `form-action 'none'`).
-- **Tab-scoped session:** Drafts live only in the current browser tab. Refreshing loses unsaved work; a `beforeunload` warning and inline Clear confirmation protect against accidental loss.
+- **Memory-only by default:** Drafts live only in the current browser tab. Refreshing loses unsaved work; a `beforeunload` warning and inline Clear confirmation protect against accidental loss.
+- **Opt-in draft recovery (off by default):** The **Save drafts on this device** checkbox stores one draft per browser profile in IndexedDB (database `briefready-drafts`). Nothing is written, and no database is created, before you tick it. Saved: the message, the analysed message, project type and version, review decisions with their evidence ranges, approved and edited wording, hidden questions, question overrides and order, output mode, possible-requirement prompts and ignored IDs. Never saved: private notes, AI consent, AI suggestions, undo history, keys or network state. Saves run 750 ms after the last change and "Saved on this device" appears only after the storage transaction completes. A draft expires 24 hours after the last successful save and is purged when the app opens. On reopening, BriefReady offers **Restore** or **Delete and start fresh** without showing any message text. Restore always opens a local review in a fresh session, with no consent and no AI call. If the profile version changed, only the message is restored, as an unreviewed draft. Corrupt records are rejected and removed. Unticking the box, deleting, or starting a new request cancels any pending save and deletes the record; if deletion fails, the app says the draft may still be on the device. If two tabs save, a tab that has not seen the newer draft asks before replacing it. If storage is unavailable, the review stays in memory and **Retry saving** is offered. Do not enable it on a shared or public computer.
 
 ---
 
@@ -132,6 +133,7 @@ The daily allowance is charged once, right before the first real provider attemp
 | `npm run build` | Typecheck client and server, then build `dist/` |
 | `npm run preview` | Serve `dist/` on `http://127.0.0.1:4173` |
 | `npm run test:e2e` | Playwright tests against the production preview build |
+| `npm run perf` | Benchmark (median and p95, work counts); run it alone |
 
 First run of the browser tests:
 
@@ -144,27 +146,25 @@ CI runs: `npm ci`, lint, typecheck, typecheck:server, test, build, then Playwrig
 
 ---
 
-## Verification Summary (Round 2 QA fixes)
+## Verification Summary (Round 2 reliability release)
 
-- **Vitest (`npm test`):** 11 files, 121 tests. This includes the 30-fixture benchmark (anchor match 64/64, essential open-topic recall 33/33) and the Round 2 QA regression files `qa_round2_p0`, `qa_round2_p1`, `qa_round2_p2`.
-- **Playwright (`npm run test:e2e`):** 11 tests in 4 spec files (chromium), including the AI-assisted consent, fallback, and partial-coverage flows.
+- **Vitest (`npm test`):** 431 tests in 32 files, including the 30-fixture benchmark, the golden analysis snapshot, the restaurant acceptance scenario (Website and General) and the QA regression files.
+- **Playwright (`npm run test:e2e`):** 44 tests in 11 spec files (chromium), including consent and fallback flows, draft recovery, coverage, grouped questions, 320 and 390 px layout and dialog focus.
+- **Performance (`npm run perf`):** every benchmark case is far inside the targets (under 100 ms ordinary analysis, under 300 ms stress, review interactive within 500 ms). Numbers are in [docs/changes.md](docs/changes.md).
 - **Lint, `typecheck`, `typecheck:server`, `build`:** all pass.
 
 ---
 
-## Known Limitations & Round 3 Roadmap
+## Known Limitations & Deferred Work
 
 - Automatic rules target short English general-project and website requests; mixed-language or complex prose discloses limited coverage and remains fully taggable manually.
-- Drafts live only in the current tab (no server or `localStorage` persistence).
+- Drafts live only in the current tab unless you opt in to saving on this device (IndexedDB, 24 hours, one draft per browser profile). There is no server storage and no `localStorage` copy. A restored draft keeps the 24-hour window from its next save, and private notes are not recoverable.
 - AI quota and cooldown state is per serverless instance (see above).
 - A date earlier than today raises a nonblocking `PAST_DATE` warning; it never blocks a historical brief. The warning appears in the source pane only; the brief and copied text carry no marker.
 - Conflict questions (an item both included and excluded) are generated at export time, so they cannot be edited, hidden or reordered; resolve the conflicting rows instead.
 - Source edits trigger a full re-check (all approvals reset to `pending`).
 
-Planned **Round 3** upgrades built on the Round 2 baselines:
-1. **Automatic conflict detection** for incompatible page counts and launch dates within the same scope and milestone.
-2. **Prioritised, deduplicated client questions** merged by resolution key and ranked by delivery impact.
-3. **Evidence-aware revision tracking** preserving unaffected approvals/edits across client replies while reopening changed or ambiguous items.
+Deferred (reasons in [docs/changes.md](docs/changes.md)): longer AI timeouts and output-token experiments (no real provider data), a side-by-side resolver for competing values, restoring another tab's newer draft in place, multiple saved drafts, and non-English feature phrases.
 
 ---
 

@@ -9,7 +9,10 @@ import { getProfileVersion } from '../profiles/registry';
 import { loadProfile } from '../profiles/schema';
 import type { ReviewAction, ReviewState } from '../review/actions';
 import { createInitialReviewState, reviewReducer } from '../review/reducer';
+import { isUnchangedReanalysis } from '../review/snapshot';
+import { createDraftRepository, createIndexedDbBackend, type DraftRepository } from '../storage/draftRepository';
 import { useAnalysisRun } from './useAnalysisRun';
+import { useDraftRecovery, type DraftRecovery } from './useDraftRecovery';
 
 export interface ReviewContextValue {
   state: ReviewState;
@@ -17,6 +20,10 @@ export interface ReviewContextValue {
   runAnalysis: (sourceOverride?: string, profileOverride?: ProfileId, navigateToReview?: boolean) => AnalysisResult | null;
   requestAssistedRun: () => void;
   cancelAssistedRun: () => void;
+  /** Restore the review that the last changed rerun replaced. Aborts any AI work first. */
+  undoReanalysis: () => void;
+  /** Opt-in saving of the draft on this device, and restoring it. */
+  recovery: DraftRecovery;
   consentModalOpen: boolean;
   setConsentModalOpen: (open: boolean) => void;
   privacyModalOpen: boolean;
@@ -35,6 +42,7 @@ export interface ReviewProviderProps {
   segmenter?: SegmenterAdapter;
   clipboard?: ClipboardAdapter;
   analysisClient?: AnalysisClient;
+  draftRepository?: DraftRepository;
 }
 
 function prefersReducedMotion(): boolean {
@@ -45,7 +53,7 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-export function ReviewProvider({ children, segmenter, clipboard, analysisClient }: ReviewProviderProps) {
+export function ReviewProvider({ children, segmenter, clipboard, analysisClient, draftRepository }: ReviewProviderProps) {
   const [state, dispatch] = useReducer(reviewReducer, undefined, () => createInitialReviewState(1));
   const [consentModalOpen, setConsentModalOpen] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
@@ -54,7 +62,17 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
   const clipboardAdapter = useMemo(() => clipboard ?? createBrowserClipboardAdapter(), [clipboard]);
   const apiClient = useMemo(() => analysisClient ?? createAnalysisClient(), [analysisClient]);
 
-  const { startAssistedRun, cancelRun } = useAnalysisRun(apiClient, dispatch);
+  const { startAssistedRun, cancelRun, cancelUnlessCurrent } = useAnalysisRun(apiClient, dispatch);
+
+  const repository = useMemo(
+    () =>
+      draftRepository ??
+      createDraftRepository(createIndexedDbBackend(), {
+        validation: () => ({ now: Date.now(), profileVersion: getProfileVersion }),
+      }),
+    [draftRepository],
+  );
+  const recovery = useDraftRecovery({ repository, state, dispatch, cancelRun });
 
   const focusSourceRef = useRef<HTMLElement | null>(null);
   const lastFocusedDecisionRef = useRef<string | null>(null);
@@ -76,6 +94,16 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
       cancelRun();
     }
   }, [state.isStale, state.analyzedSource, state.sessionId, state.analysisMode, cancelRun]);
+
+  // A run only survives while the review it was started for is still the open one (source, profile, session).
+  useEffect(() => {
+    cancelUnlessCurrent({
+      sessionId: state.sessionId,
+      revision: state.revision,
+      profileId: state.analyzedProfileId,
+      profileVersion: state.analyzedProfileVersion,
+    });
+  }, [state.sessionId, state.revision, state.analyzedProfileId, state.analyzedProfileVersion, cancelUnlessCurrent]);
 
   const runAnalysis = useCallback(
     (sourceOverride?: string, profileOverride?: ProfileId, navigateToReview = false): AnalysisResult | null => {
@@ -108,10 +136,17 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
 
       // H08 fix: reuse identical source/profile/version snapshot instead of wiping existing approvals & notes!
       if (
-        !state.isStale &&
-        state.analyzedSource === targetSource &&
-        state.analyzedProfileId === loadedProfile.profile.id &&
-        state.analyzedProfileVersion === loadedProfile.profile.version
+        isUnchangedReanalysis(
+          {
+            analyzedSource: state.analyzedSource,
+            isStale: state.isStale,
+            analyzedProfileId: state.analyzedProfileId,
+            analyzedProfileVersion: state.analyzedProfileVersion,
+          },
+          targetSource,
+          loadedProfile.profile.id,
+          loadedProfile.profile.version,
+        )
       ) {
         if (navigateToReview) {
           dispatch({ type: 'SET_VIEW', sessionId: activeSession, view: 'review' });
@@ -119,7 +154,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
         dispatch({
           type: 'ANNOUNCE',
           sessionId: activeSession,
-          message: 'Message and project type are unchanged — kept your existing review decisions.',
+          message: 'Message and project type are unchanged. Kept your existing review decisions.',
         });
         return null;
       }
@@ -151,7 +186,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
           type: 'SET_ERROR',
           sessionId: activeSession,
           message:
-            'Analysis failed unexpectedly (code: ANALYSIS_ERROR). Your input is preserved — try again or continue manually.',
+            'Analysis failed unexpectedly (code: ANALYSIS_ERROR). Your input is preserved. Try again or continue manually.',
           code: 'ANALYSIS_ERROR',
         });
         return null;
@@ -184,6 +219,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
         profileId: localResult.profileId,
         profileVersion: localResult.profileVersion,
         source: state.draftSource,
+        consented: true,
         localDecisions: localResult.decisions,
       });
       return;
@@ -200,6 +236,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
         getProfileVersion(state.analyzedProfileId ?? state.profileId) ??
         '',
       source: state.analyzedSource,
+      consented: true,
       localDecisions: decisions,
     });
   }, [runAnalysis, startAssistedRun, state]);
@@ -207,6 +244,12 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
   const cancelAssistedRun = useCallback(() => {
     cancelRun();
     dispatch({ type: 'KEEP_LOCAL', sessionId: state.sessionId });
+  }, [cancelRun, state.sessionId]);
+
+  const undoReanalysis = useCallback(() => {
+    // Abort first: the restored review gets a fresh session, so even a late result cannot attach to it.
+    cancelRun();
+    dispatch({ type: 'UNDO_REANALYSIS', sessionId: state.sessionId });
   }, [cancelRun, state.sessionId]);
 
   const jumpToSource = useCallback(() => {
@@ -234,6 +277,8 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
       runAnalysis,
       requestAssistedRun,
       cancelAssistedRun,
+      undoReanalysis,
+      recovery,
       consentModalOpen,
       setConsentModalOpen,
       privacyModalOpen,
@@ -249,6 +294,8 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient 
       runAnalysis,
       requestAssistedRun,
       cancelAssistedRun,
+      undoReanalysis,
+      recovery,
       consentModalOpen,
       privacyModalOpen,
       clipboardAdapter,

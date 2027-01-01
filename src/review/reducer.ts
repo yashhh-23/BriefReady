@@ -3,7 +3,10 @@ import { LAUNCH_CUE_RE, PHASE_TWO_CUE_RE } from '../domain/phase';
 import { extractQuantitiesAndCurrencies, findScopeConflicts, isGroundedInRefs } from '../domain/invariants';
 import type { Decision, Finding, ProfileId, ProviderId, QuestionCategory, Span } from '../domain/types';
 import type { ReviewAction, ReviewState } from './actions';
+import type { RestorableDraft } from './restore';
+import { makeUndoRecord, restoreFromSnapshot, takeReviewSnapshot } from './snapshot';
 import { findQuestionGroup, selectQuestionPartition } from './questionGroups';
+import { selectCoverage } from './selectors';
 
 const IDLE_AI_BANNER = { status: 'idle' as const, provider: null, message: null };
 
@@ -82,6 +85,8 @@ export function createInitialReviewState(sessionId = 1): ReviewState {
     selectedDecisionId: null,
     activeSpan: null,
     unclassified: [],
+    coveragePhrases: [],
+    ignoredCoverageIds: [],
     diagnostics: [],
     truncatedMatches: false,
     segmenterKind: null,
@@ -94,6 +99,7 @@ export function createInitialReviewState(sessionId = 1): ReviewState {
     outputMode: 'questions',
     hasWork: false,
     lastErrorCode: null,
+    undo: null,
   };
 }
 
@@ -132,12 +138,65 @@ function originalWording(d: Decision): string {
   return '';
 }
 
+function restoreDraftState(sessionId: number, draft: RestorableDraft): ReviewState {
+  const base = createInitialReviewState(sessionId);
+  const a = draft.analysis;
+  if (a === null) {
+    return {
+      ...base,
+      draftSource: draft.draftSource,
+      profileId: draft.profileId,
+      profileVersion: draft.profileVersion,
+      hasWork: draft.draftSource.length > 0,
+      announcement: 'Restored your saved message as an unreviewed draft. Run the review when you are ready.',
+    };
+  }
+  return {
+    ...base,
+    view: 'review',
+    draftSource: draft.draftSource,
+    analyzedSource: a.analyzedSource,
+    analyzedProfileId: a.analyzedProfileId,
+    analyzedProfileVersion: a.analyzedProfileVersion,
+    revision: a.revision,
+    isStale: computeIsStale(
+      a.analyzedSource,
+      a.analyzedProfileId,
+      a.analyzedProfileVersion,
+      draft.draftSource,
+      draft.profileId,
+      draft.profileVersion,
+    ),
+    profileId: draft.profileId,
+    profileVersion: draft.profileVersion,
+    suggestedProfile: a.suggestedProfile,
+    nextDecisionSeq: a.nextDecisionSeq,
+    orderedIds: a.orderedIds,
+    byId: a.byId,
+    questionOrder: a.questionOrder,
+    unclassified: a.unclassified,
+    coveragePhrases: a.coveragePhrases,
+    ignoredCoverageIds: a.ignoredCoverageIds,
+    diagnostics: a.diagnostics,
+    truncatedMatches: a.truncatedMatches,
+    segmenterKind: a.segmenterKind,
+    outputMode: a.outputMode,
+    hasWork: true,
+    announcement: 'Restored your saved review. Private notes were not saved and AI assistance is off.',
+  };
+}
+
 export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewState {
   if (action.type === 'CLEAR') {
     return {
       ...createInitialReviewState(state.sessionId + 1),
       announcement: 'Cleared session. Ready for a new client request.',
     };
+  }
+
+  if (action.type === 'RESTORE_DRAFT') {
+    // Always a fresh local session: no consent, no AI run, no staged suggestions, no undo, no private notes.
+    return restoreDraftState(state.sessionId + 1, action.draft);
   }
 
   if (action.sessionId !== state.sessionId) {
@@ -242,6 +301,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
     }
 
     case 'ANALYZE_COMMIT': {
+      const previous = takeReviewSnapshot(state);
       const byId: Record<string, Decision> = {};
       const orderedIds: string[] = [];
       for (const decision of action.result.decisions) {
@@ -256,7 +316,7 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
           ? firstWithRef.finding.refs[0]
           : null;
 
-      return {
+      const committed: ReviewState = {
         ...state,
         view: action.navigateToReview ? 'review' : state.view,
         draftSource: action.source,
@@ -275,6 +335,8 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         selectedDecisionId: firstWithRef?.id ?? orderedIds[0] ?? null,
         activeSpan: initialSpan,
         unclassified: action.result.unclassified,
+        coveragePhrases: action.result.phrases ?? [],
+        ignoredCoverageIds: [],
         diagnostics: action.result.diagnostics,
         truncatedMatches: action.result.truncatedMatches,
         segmenterKind: action.result.segmenterKind,
@@ -286,6 +348,29 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         lastErrorCode: null,
         hasWork: true,
         announcement: `Analysis complete: ${orderedIds.length} review items found (all pending verification).`,
+      };
+      return { ...committed, undo: previous ? makeUndoRecord(previous, committed) : null };
+    }
+
+    case 'UNDO_REANALYSIS': {
+      if (!state.undo) return state;
+      const restored = restoreFromSnapshot(state.undo.snapshot);
+      return {
+        ...state,
+        ...restored,
+        // A fresh generation makes every in-flight AI result and stale dispatch for the undone review a no-op.
+        sessionId: state.sessionId + 1,
+        isStale: false,
+        selectedDecisionId: null,
+        activeSpan: null,
+        activeRunId: null,
+        stagedSuggestions: [],
+        aiBanner: IDLE_AI_BANNER,
+        error: null,
+        lastErrorCode: null,
+        hasWork: true,
+        undo: null,
+        announcement: 'Restored your previous review with its decisions and source.',
       };
     }
 
@@ -627,6 +712,50 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         announcement: ambiguous
           ? `Added "${value}" as an open question: the selected words mention more than one phase.`
           : `Added "${value}" as a reviewer-added item. Confirm it separately to include it in outputs.`,
+      };
+    }
+
+    case 'ADD_COVERAGE_ITEM': {
+      if (state.analyzedSource === null || state.isStale) return state;
+      const item = selectCoverage(state).find((c) => c.id === action.itemId);
+      if (!item) return state;
+      // Never stronger than the wording: a question or uncertain phrase can only become an open question.
+      const status = action.status ?? item.stance;
+      const subject = item.label.toLowerCase().replace(/\s+/g, '_');
+      const add = (span: Span, duplicate: 'attach' | 'separate'): ReviewAction => ({
+        type: 'ADD_MANUAL_DECISION',
+        sessionId: state.sessionId,
+        span,
+        field: 'feature',
+        subject,
+        status,
+        value: item.label,
+        category: 'scope',
+        duplicate,
+        reason: item.reason,
+      });
+      let next = reviewReducer(state, add(item.span, action.duplicate ?? 'attach'));
+      // Repeated wording attaches to the row just added, so one requirement keeps every occurrence as evidence.
+      for (const span of item.occurrences) next = reviewReducer(next, add(span, 'attach'));
+      return next;
+    }
+
+    case 'IGNORE_COVERAGE': {
+      if (state.analyzedSource === null || state.ignoredCoverageIds.includes(action.itemId)) return state;
+      if (!selectCoverage(state).some((c) => c.id === action.itemId)) return state;
+      return {
+        ...state,
+        ignoredCoverageIds: [...state.ignoredCoverageIds, action.itemId],
+        announcement: 'Phrase set aside. It will not appear in any output. You can restore it from the coverage panel.',
+      };
+    }
+
+    case 'RESTORE_COVERAGE': {
+      if (!state.ignoredCoverageIds.includes(action.itemId)) return state;
+      return {
+        ...state,
+        ignoredCoverageIds: state.ignoredCoverageIds.filter((id) => id !== action.itemId),
+        announcement: 'Phrase restored to the coverage panel.',
       };
     }
 

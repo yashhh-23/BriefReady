@@ -196,3 +196,13 @@ export function isBlankOrInvisible(text: string): boolean {
   }
   return true;
 }
+
+/**
+ * True when a provider other than the one that produced the result was actually attempted first. A deployment with
+ * no Groq key (or Groq cooling down) is not a fallback: the router records `<PROVIDER>_ATTEMPTED` only for real attempts.
+ */
+export function fallbackWasUsed(result: { provider: string | null; diagnostics: readonly string[] }): boolean {
+  if (result.provider === null) return false;
+  const own = `${result.provider.toUpperCase()}_ATTEMPTED`;
+  return result.diagnostics.some((d) => d.endsWith('_ATTEMPTED') && d !== own);
+}
