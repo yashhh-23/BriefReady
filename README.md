@@ -2,7 +2,18 @@
 
 **Local-first, evidence-backed freelance request reviewer and brief builder (Round 2).**
 
+[Open Live App](https://briefready-sigma-nine.vercel.app/) · [Key Features](#key-features) · [Privacy & Security](#privacy--security-boundary) · [Getting Started](#getting-started) · [Architecture](docs/architecture.md)
+
 BriefReady lets a freelancer paste a real client message, inspect every extracted claim against exact verbatim quotes, resolve ambiguities or exclusions, and copy a trustworthy brief, deliverables checklist, or short client reply. There is no sign-in and no database.
+
+![BriefReady highlights ASAP in the original client request beside the evidence inspector and proposed launch-date question.](docs/images/review.png)
+
+<details>
+<summary><strong>Preview the combined brief &amp; client questions output</strong></summary>
+
+![Combined BriefReady output showing confirmed scope, client responsibilities, exclusions, and four open client questions.](docs/images/brief.png)
+
+</details>
 
 ## Two modes
 
@@ -148,7 +159,7 @@ CI runs: `npm ci`, lint, typecheck, typecheck:server, test, build, then Playwrig
 
 ## Verification Summary (Round 2 reliability release)
 
-- **Vitest (`npm test`):** 431 tests in 32 files, including the 30-fixture benchmark, the golden analysis snapshot, the restaurant acceptance scenario (Website and General) and the QA regression files.
+- **Vitest (`npm test`):** 438 tests in 32 files, including the 30-fixture benchmark, the golden analysis snapshot, the restaurant acceptance scenario (Website and General) and the QA regression files.
 - **Playwright (`npm run test:e2e`):** 44 tests in 11 spec files (chromium), including consent and fallback flows, draft recovery, coverage, grouped questions, 320 and 390 px layout and dialog focus.
 - **Performance (`npm run perf`):** every benchmark case is far inside the targets (under 100 ms ordinary analysis, under 300 ms stress, review interactive within 500 ms). Numbers are in [docs/changes.md](docs/changes.md).
 - **Lint, `typecheck`, `typecheck:server`, `build`:** all pass.
