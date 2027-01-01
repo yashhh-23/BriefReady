@@ -15,6 +15,7 @@ import type {
 } from '../domain/types';
 import type { RestorableDraft } from './restore';
 import type { UndoRecord } from './snapshot';
+import type { AnswerPreviewResult } from './answerPreview';
 
 type WorkspaceView = 'request' | 'review' | 'output';
 
@@ -89,6 +90,12 @@ export type ReviewAction =
     }
   | { type: 'CANCEL_SOURCE_CHANGE'; sessionId: number }
   | { type: 'UNDO_REANALYSIS'; sessionId: number }
+  | {
+      type: 'APPLY_ANSWER_PREVIEW';
+      sessionId: number;
+      preview: AnswerPreviewResult;
+      actualReplyConfirmed: boolean;
+    }
   | { type: 'AI_REQUESTED'; sessionId: number; runId: string }
   | {
       type: 'AI_STAGED';

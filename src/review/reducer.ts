@@ -7,6 +7,8 @@ import type { RestorableDraft } from './restore';
 import { makeUndoRecord, restoreFromSnapshot, takeReviewSnapshot } from './snapshot';
 import { findQuestionGroup, selectQuestionPartition } from './questionGroups';
 import { selectCoverage } from './selectors';
+import { computeChangeCounter } from './answerPreview';
+import { validateSourceInput } from '../domain/evidence';
 
 const IDLE_AI_BANNER = { status: 'idle' as const, provider: null, message: null };
 
@@ -372,6 +374,88 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
         undo: null,
         announcement: 'Restored your previous review with its decisions and source.',
       };
+    }
+
+    case 'APPLY_ANSWER_PREVIEW': {
+      const { preview, actualReplyConfirmed } = action;
+      const { baseline } = preview;
+      // Guarded atomic commit: reject hypothetical mode, unconfirmed replies, stale baselines, or double-clicks.
+      if (
+        !actualReplyConfirmed ||
+        !preview.canApply ||
+        state.isStale ||
+        state.analyzedSource === null ||
+        baseline.sessionId !== state.sessionId ||
+        baseline.revision !== state.revision ||
+        baseline.profileId !== state.analyzedProfileId ||
+        baseline.profileVersion !== state.analyzedProfileVersion ||
+        baseline.changeCounter !== computeChangeCounter(state)
+      ) {
+        return {
+          ...state,
+          announcement: 'The review changed. Preview this answer again.',
+        };
+      }
+      if (!validateSourceInput(preview.combinedSource).ok) {
+        return {
+          ...state,
+          announcement: 'The review changed. Preview this answer again.',
+        };
+      }
+      const allRefsValid = preview.decisions.every(
+        (d) =>
+          d.finding.kind === 'missing' ||
+          d.finding.refs.every((r) => isValidSpan(r, preview.combinedSource, preview.nextRevision)),
+      );
+      if (!allRefsValid) {
+        return {
+          ...state,
+          announcement: 'The review changed. Preview this answer again.',
+        };
+      }
+
+      const previous = takeReviewSnapshot(state);
+      const byId: Record<string, Decision> = {};
+      const orderedIds: string[] = [];
+      for (const d of preview.decisions) {
+        byId[d.id] = d;
+        orderedIds.push(d.id);
+      }
+      const firstWithRef = preview.decisions.find((d) => d.finding.kind !== 'missing');
+      const committed: ReviewState = {
+        ...state,
+        sessionId: state.sessionId + 1,
+        draftSource: preview.combinedSource,
+        analyzedSource: preview.combinedSource,
+        analyzedProfileId: preview.analysisResult.profileId,
+        analyzedProfileVersion: preview.analysisResult.profileVersion,
+        revision: preview.nextRevision,
+        isStale: false,
+        profileId: preview.analysisResult.profileId,
+        profileVersion: preview.analysisResult.profileVersion,
+        suggestedProfile: preview.analysisResult.suggestedProfile,
+        nextDecisionSeq: preview.nextSeq,
+        orderedIds,
+        byId,
+        questionOrder: preview.questionOrder,
+        selectedDecisionId: firstWithRef?.id ?? orderedIds[0] ?? null,
+        activeSpan: firstWithRef && firstWithRef.finding.kind !== 'missing' ? firstWithRef.finding.refs[0] : null,
+        unclassified: preview.analysisResult.unclassified,
+        coveragePhrases: preview.analysisResult.phrases ?? [],
+        ignoredCoverageIds: [],
+        diagnostics: preview.analysisResult.diagnostics,
+        truncatedMatches: preview.analysisResult.truncatedMatches,
+        segmenterKind: preview.analysisResult.segmenterKind,
+        lastDurationMs: preview.analysisResult.durationMs,
+        activeRunId: null,
+        stagedSuggestions: [],
+        aiBanner: IDLE_AI_BANNER,
+        error: null,
+        lastErrorCode: null,
+        hasWork: true,
+        announcement: 'Applied client reply. Review new items before copying.',
+      };
+      return { ...committed, undo: previous ? makeUndoRecord(previous, committed) : null };
     }
 
     case 'AI_REQUESTED': {

@@ -1,13 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useReview } from '../../app/ReviewProvider';
 import { deriveHiddenQuestions, deriveQuestions } from '../../outputs/questions';
+import { AnswerPreview } from './AnswerPreview';
 
 export function QuestionsEditor() {
   const { state, dispatch } = useReview();
   const [showAll, setShowAll] = useState(false);
+  const [previewQuestionId, setPreviewQuestionId] = useState<string | null>(null);
+  const previewTriggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
     setShowAll(false);
+    setPreviewQuestionId(null);
   }, [state.sessionId, state.revision]);
 
   // Identical prompts are already merged into one group by selectQuestionGroups.
@@ -99,6 +103,18 @@ export function QuestionsEditor() {
                 >
                   Hide
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  ref={(el) => {
+                    previewTriggerRefs.current[q.id] = el;
+                  }}
+                  aria-expanded={previewQuestionId === q.id}
+                  onClick={() => setPreviewQuestionId((cur) => (cur === q.id ? null : q.id))}
+                  data-testid={`question-preview-${idx}`}
+                >
+                  Preview answer
+                </button>
               </div>
             </div>
             <label htmlFor={`q-input-${q.id}`} className="sr-only">
@@ -122,6 +138,17 @@ export function QuestionsEditor() {
               <div className="micro-label" role="note" data-testid={`question-overlap-${idx}`}>
                 Two different questions were written for this topic. Both are kept. Edit the text to merge them.
               </div>
+            )}
+            {previewQuestionId === q.id && (
+              <AnswerPreview
+                question={q}
+                index={idx}
+                onClose={() => {
+                  const id = q.id;
+                  setPreviewQuestionId(null);
+                  previewTriggerRefs.current[id]?.focus();
+                }}
+              />
             )}
           </div>
         ))

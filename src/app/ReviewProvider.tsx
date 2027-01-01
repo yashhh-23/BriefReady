@@ -29,6 +29,7 @@ export interface ReviewContextValue {
   privacyModalOpen: boolean;
   setPrivacyModalOpen: (open: boolean) => void;
   clipboard: ClipboardAdapter;
+  segmenter: SegmenterAdapter;
   focusSourceRef: React.MutableRefObject<HTMLElement | null>;
   lastFocusedDecisionRef: React.MutableRefObject<string | null>;
   jumpToSource: () => void;
@@ -284,6 +285,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient,
       privacyModalOpen,
       setPrivacyModalOpen,
       clipboard: clipboardAdapter,
+      segmenter: segmenterAdapter,
       focusSourceRef,
       lastFocusedDecisionRef,
       jumpToSource,
@@ -299,6 +301,7 @@ export function ReviewProvider({ children, segmenter, clipboard, analysisClient,
       consentModalOpen,
       privacyModalOpen,
       clipboardAdapter,
+      segmenterAdapter,
       jumpToSource,
       returnToItem,
     ],
