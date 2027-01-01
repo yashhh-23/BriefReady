@@ -3,16 +3,21 @@ import { topicPhaseOf } from '../domain/phase';
 import type { CandidateFinding, Span } from '../domain/types';
 import type { Clause } from './rules/polarity';
 
+const NEGATED_REMOVAL_RE =
+  /\b(?:do\s+not|don['\u2019]t|dont|never|should\s+not|shouldn['\u2019]t|won['\u2019]t|will\s+not)\s+(?:remove|drop|scrap|cancel|cut|scratch|delete|exclude|withdraw|ignore|disregard|forget)\b/i;
+
 const DATE_WITHDRAWAL_RE =
-  /\b(?:ignore|disregard|forget|scratch|cancel|drop|withdraw)\s+(?:that|the|this|previous|earlier|above)?\s*(?:(launch|delivery|draft|photos?|menu|copy|images?)\s+)?date\b|\bno\s+(?:(launch|delivery|draft)\s+)?date\s+(?:yet|decided|confirmed|fixed)\b|\b(?:(launch|delivery|draft)\s+)?date\s+(?:is\s+)?(?:not\s+decided|undecided|tbd|not\s+confirmed)\b/i;
+  /\b(?:ignore|disregard|forget|scratch|cancel|drop|withdraw)\s+(?:that|the|this|previous|earlier|above)?\s*(?:(launch|delivery|draft|photos?|menu|copy|images?)\s+)?date\b|\bno\s+(?:(launch|delivery|draft)\s+)?date\s+(?:yet|decided|confirmed|fixed)\b|\b(?:that|the|this|previous|earlier)?\s*(?:(launch|delivery|draft|photos?|menu|copy|images?)\s+)?date\s+(?:is\s+|has\s+been\s+)?(?:now\s+)?(?:no\s+longer\s+(?:valid|fixed|confirmed|applicable|current|needed)|revoked|cancelled|canceled|withdrawn|on\s+hold|invalid|not\s+decided|undecided|tbd|not\s+confirmed)\b/i;
 
 const BUDGET_WITHDRAWAL_RE =
-  /\b(?:ignore|disregard|forget|scratch|cancel|drop|withdraw)\s+(?:that|the|this|previous|earlier|above)?\s*(?:project\s+)?budget\b|\bno\s+(?:project\s+)?budget\s+(?:yet|decided|confirmed|fixed)\b|\bbudget\s+(?:is\s+)?(?:not\s+decided|undecided|tbd|not\s+confirmed)\b/i;
+  /\b(?:ignore|disregard|forget|scratch|cancel|drop|withdraw)\s+(?:that|the|this|previous|earlier|above)?\s*(?:project\s+)?budget\b|\bno\s+(?:project\s+)?budget\s+(?:yet|decided|confirmed|fixed)\b|\b(?:that|the|this|previous|earlier)?\s*(?:project\s+)?budget\s+(?:is\s+|has\s+been\s+)?(?:now\s+)?(?:on\s+hold|no\s+longer\s+(?:valid|fixed|confirmed|applicable|current|available)|revoked|cancelled|canceled|withdrawn|invalid|not\s+decided|undecided|tbd|not\s+confirmed)\b/i;
+
+const ON_HOLD_RE = /\bon\s+hold\b/i;
 
 const AMBIGUOUS_IGNORE_RE = /\b(?:ignore|disregard|forget|scratch|cancel)\s+(?:that|the\s+above|that\s+one|what\s+i\s+(?:just\s+)?said)\b/i;
 
 const FEATURE_REMOVAL_RE =
-  /\b(?:actually[,\s]+)?(?:remove|drop|scrap|cancel|cut|scratch)\s+(?:the\s+|our\s+|my\s+)?([a-z][a-z0-9\s-]{1,32}?)(?=\s*(?:[.,;!?]|$|instead\b|from\b|at\b|for\b|in\b|please\b))/i;
+  /\b(?:(?:actually[,\s]+)?(?:remove|drop|scrap|cancel|cut|scratch)|(?:we|i)\s+no\s+longer\s+(?:need|want|require))\s+(?:the\s+|our\s+|my\s+)?([a-z][a-z0-9\s-]{1,32}?)(?=\s*(?:[.,;!?]|$|instead\b|from\b|at\b|for\b|in\b|please\b))/i;
 
 const VAGUE_DATE_CODES = new Set(['RELATIVE_DATE', 'RELATIVE_TIMING_PHRASE', 'FESTIVAL_DATE_UNCLEAR']);
 
@@ -41,10 +46,16 @@ function normalizeOwnershipAction(value: string): { key: string; verb: string } 
 }
 
 /**
- * Pure detection helper used by polarity.ts so pure date/budget withdrawal clauses
- * do not emit misleading EXPLICIT_EXCLUSION findings like "Excluded: decided yet".
+ * Pure detection helper used by polarity.ts so negated removals ("do not remove login")
+ * and pure date/budget withdrawal clauses ("no longer valid", "on hold") do not emit
+ * misleading EXPLICIT_EXCLUSION findings.
  */
+export function isNegatedRemovalClause(clauseText: string): boolean {
+  return NEGATED_REMOVAL_RE.test(clauseText);
+}
+
 export function isWithdrawalClause(clauseText: string): boolean {
+  if (NEGATED_REMOVAL_RE.test(clauseText)) return false;
   return DATE_WITHDRAWAL_RE.test(clauseText) || BUDGET_WITHDRAWAL_RE.test(clauseText) || AMBIGUOUS_IGNORE_RE.test(clauseText);
 }
 
@@ -110,6 +121,8 @@ export function reconcileCandidates(
   // 1. Apply explicit withdrawals/removals from clauses in source order.
   for (const clause of clauses) {
     const text = clause.text;
+    // Check negation attached to the action verb FIRST ("Do not remove login", "Do not cancel the launch date").
+    if (NEGATED_REMOVAL_RE.test(text)) continue;
     const span: Span = { revision, start: clause.start, end: clause.end };
     const clausePhase = topicPhaseOf(clause.phase);
 
@@ -119,8 +132,9 @@ export function reconcileCandidates(
     const ambiguousMatch = !dateMatch && !budgetMatch && !featureMatch ? AMBIGUOUS_IGNORE_RE.exec(text) : null;
 
     if (dateMatch) {
-      const namedRaw = (dateMatch[1] ?? dateMatch[2] ?? dateMatch[3])?.toLowerCase();
+      const namedRaw = (dateMatch[1] ?? dateMatch[2] ?? dateMatch[3] ?? dateMatch[4])?.toLowerCase();
       const targetMilestone = namedRaw ? (namedRaw.startsWith('photo') ? 'photos' : namedRaw) : null;
+      const isHold = ON_HOLD_RE.test(text);
       const priorDates: CandidateFinding[] = [];
       for (const [mKey, list] of datesByMilestone) {
         const [subj] = mKey.split('|');
@@ -141,12 +155,16 @@ export function reconcileCandidates(
           d.reasonCode = ambiguousTargets ? 'WITHDRAWN_AMBIGUOUS' : 'WITHDRAWN_DATE';
           d.reason = ambiguousTargets
             ? `"${shown}" may have been withdrawn by "${text}". Confirm whether this date still applies.`
-            : `"${shown}" was withdrawn later in the message ("${text}"), so launch timing is open again.`;
+            : isHold
+              ? `"${shown}" was placed on hold ("${text}"), so confirmation is required before exporting.`
+              : `"${shown}" was withdrawn later in the message ("${text}"), so launch timing is open again.`;
           d.questionTemplate = ambiguousTargets
             ? `Does "${text}" apply to the ${milestone} date ("${shown}")? Which date should apply?`
-            : milestone === 'launch'
-              ? `You mentioned "${shown}" and later withdrew that date. Which date should the site go live?`
-              : `You mentioned "${shown}" for ${milestone} and later withdrew that date. Which date applies?`;
+            : isHold
+              ? `You mentioned "${shown}" for ${milestone} and put that date on hold. Does it still apply?`
+              : milestone === 'launch'
+                ? `You mentioned "${shown}" and later withdrew that date. Which date should the site go live?`
+                : `You mentioned "${shown}" for ${milestone} and later withdrew that date. Which date applies?`;
           appendUniqueRef(d, span);
           withdrawnSet.add(d);
         }
@@ -164,14 +182,19 @@ export function reconcileCandidates(
     }
 
     if (budgetMatch) {
+      const isHold = ON_HOLD_RE.test(text);
       const priorBudgets = budgets.filter((b) => b.sourceOrder < clause.start && b.kind === 'confirmed');
       for (const b of priorBudgets) {
         const shown = (b.value ?? '').replace(/^Budget:\s*/i, '').trim();
         b.kind = 'unclear';
         delete b.scope;
         b.reasonCode = 'WITHDRAWN_BUDGET';
-        b.reason = `"${shown}" was withdrawn later in the message ("${text}"), so the budget is open again.`;
-        b.questionTemplate = `You mentioned "${shown}" and later withdrew that budget. What is the budget for this project?`;
+        b.reason = isHold
+          ? `"${shown}" was placed on hold ("${text}"), so it is blocked from confirmed details until confirmed.`
+          : `"${shown}" was withdrawn later in the message ("${text}"), so the budget is open again.`;
+        b.questionTemplate = isHold
+          ? `You mentioned a budget of "${shown}" and put it on hold. Does that budget still apply?`
+          : `You mentioned "${shown}" and later withdrew that budget. What is the budget for this project?`;
         appendUniqueRef(b, span);
         withdrawnSet.add(b);
       }
@@ -286,7 +309,8 @@ export function reconcileCandidates(
     }
   }
 
-  // 3. Valid exact date supersedes vague timing ("ASAP") for the exact same milestone and phase.
+  // 3. Valid exact date supersedes earlier vague timing ("ASAP") AND any earlier withdrawn date
+  //    for the exact same milestone and phase (R1: "12 March. Ignore that date. Launch on 22 March.").
   for (const [mKey, exactList] of exactDatesByMilestone) {
     const activeExact = exactList.filter((d) => !withdrawnSet.has(d) && d.kind === 'confirmed' && d.scope === 'included');
     if (activeExact.length !== 1) continue;
@@ -297,6 +321,15 @@ export function reconcileCandidates(
       for (const vr of v.refs) appendUniqueRef(exact, vr);
       exact.explanation = `Exact date "${cleanDateValue(exact.value ?? '')}" supersedes earlier relative timing "${v.value ?? ''}".`;
       removed.add(v);
+    }
+    const allMilestoneDates = datesByMilestone.get(mKey) ?? [];
+    for (const old of allMilestoneDates) {
+      if (old === exact || removed.has(old) || !withdrawnSet.has(old)) continue;
+      if (old.sourceOrder < exact.sourceOrder) {
+        for (const orRef of old.refs) appendUniqueRef(exact, orRef);
+        exact.explanation = `Replacement date "${cleanDateValue(exact.value ?? '')}" supersedes withdrawn date "${cleanDateValue(old.value ?? '')}".`;
+        removed.add(old);
+      }
     }
   }
 

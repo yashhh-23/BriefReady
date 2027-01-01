@@ -1,7 +1,7 @@
 import { getEnclosingClause, normalizeToken } from '../../domain/evidence';
 import { detectPhaseCue } from '../../domain/phase';
 import type { CandidateFinding, ReviewProfile, SentenceSegment, Span, Token } from '../../domain/types';
-import { isWithdrawalClause } from '../reconcile';
+import { isNegatedRemovalClause, isWithdrawalClause } from '../reconcile';
 import { tokenizeSentence } from '../tokenize';
 import { getCompiledProfileSets } from './profileCache';
 
@@ -499,8 +499,10 @@ export function splitIntoClauses(
     // Candidate objects past the caller's budget would be discarded, so they are not built.
     const budgetLeft = candidates.length < maxCandidates;
 
-    // Pure date/budget withdrawal clauses ("Ignore that date", "we have not decided yet") are retractions, not exclusions.
+    // Check negated removal ("Do not remove login", "Do not cancel the launch date") and withdrawal clauses FIRST.
+    const isNegatedRemoval = isNegatedRemovalClause(clauseText);
     const isRetractionOrUndecided =
+      isNegatedRemoval ||
       isWithdrawalClause(clauseText) ||
       (UNDECIDED_TAIL_RE.test(clauseText) && !sets.knownFeatureTests.some(({ re }) => re.test(clauseNorm)));
 
