@@ -414,6 +414,11 @@ function finalizeAnalysis(
     });
   }
 
+  const isFocusedChange =
+    /^\s*(?:fix|update|edit|tweak|change|repair|adjust|debug|patch)\b/i.test(source) &&
+    /\b(?:existing|current|our|my)\s+(?:web)?site\b/i.test(source) &&
+    !/\b(?:build|create|new\s+(?:web)?site)\b/i.test(source);
+
   const missingGaps = detectMissingGaps(
     decisions,
     profile,
@@ -425,6 +430,7 @@ function finalizeAnalysis(
       hasPhotos: collected.hasPhotos,
       hasLogo: collected.hasLogo,
       hasFormat: collected.hasFormat,
+      isFocusedChange,
       hasDeliverable,
       hasFlexibleTiming,
       hasLowCoverage,

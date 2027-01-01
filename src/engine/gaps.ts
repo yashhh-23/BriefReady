@@ -8,6 +8,7 @@ export interface GapContext {
   hasPhotos: boolean;
   hasLogo?: boolean;
   hasFormat?: boolean;
+  isFocusedChange?: boolean;
   hasDeliverable: boolean;
   hasFlexibleTiming: boolean;
   hasLowCoverage: boolean;
@@ -73,23 +74,13 @@ export function detectMissingGaps(
       d.finding.topic.field === 'ownership' &&
       ['copy', 'text', 'content', 'photos', 'images'].includes(d.finding.topic.subject),
   );
-  // Check whether the request explicitly is a minimal/vague site request ("Build a modern website quickly")
-  // rather than a focused sub-request or a request that already specifies pages, features, ownership, budget, or dates.
-  const hasSpecificDetail = existingDecisions.some((d) => {
-    const { field, subject } = d.finding.topic;
-    if (field === 'deliverable' && subject !== 'site') return true;
-    if (field === 'feature' || field === 'exclusion' || field === 'ownership' || field === 'budget' || field === 'price') return true;
-    if (field === 'date' && d.finding.reasonCode === 'VALID_ABSOLUTE_DATE') return true;
-    if (field === 'date' && d.finding.reasonCode === 'COMPETING_VALUES') return true;
-    return false;
-  });
-  const isBareSiteRequest =
+  // Whole-site intent check: evaluates page scope, visitor action, and content ownership INDEPENDENTLY
+  // (so a launch date or budget no longer hides missing scope!), while skipping focused edits to an existing site.
+  const isWholeNewSite =
     ctx.isSiteRequest &&
     ctx.hasDeliverable &&
-    !hasAnyPageScope &&
-    !hasAnyFeature &&
-    !hasSpecificDetail &&
-    existingDecisions.filter((d) => d.finding.topic.field === 'date').length <= 1;
+    !ctx.isFocusedChange &&
+    !existingDecisions.some((d) => d.finding.topic.field === 'deliverable' && d.finding.topic.subject !== 'site');
 
   for (const field of orderedFields) {
     // Check applicability triggers
@@ -106,9 +97,9 @@ export function detectMissingGaps(
     if (field.requiredWhen === 'has_copy' && !ctx.hasCopy) continue;
     if (field.requiredWhen === 'has_photos' && !ctx.hasPhotos) continue;
     if (field.requiredWhen === 'has_logo' && (!ctx.hasLogo || ctx.hasFormat)) continue;
-    if (field.requiredWhen === 'site_needs_scope' && (!isBareSiteRequest || hasAnyPageScope)) continue;
-    if (field.requiredWhen === 'site_needs_action' && (!isBareSiteRequest || hasAnyFeature)) continue;
-    if (field.requiredWhen === 'site_needs_content' && (!isBareSiteRequest || hasContentOwnership)) continue;
+    if (field.requiredWhen === 'site_needs_scope' && (!isWholeNewSite || hasAnyPageScope)) continue;
+    if (field.requiredWhen === 'site_needs_action' && (!isWholeNewSite || hasAnyFeature)) continue;
+    if (field.requiredWhen === 'site_needs_content' && (!isWholeNewSite || hasContentOwnership)) continue;
     if (field.requiredWhen === 'site_request') {
       if (!ctx.isSiteRequest) continue;
       if (field.skipIfSinglePage && ctx.isSinglePage) continue;
