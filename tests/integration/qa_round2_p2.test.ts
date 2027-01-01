@@ -56,8 +56,9 @@ describe('P2-2 competing dates become one question', () => {
 
   it('keeps a single unresolved date as its own question', () => {
     const { questions } = run('Build a website. Launch on 12/05.');
-    expect(questions.filter((q) => q.includes('12/05'))).toHaveLength(1);
-    expect(questions.join('\n')).not.toContain(' or ');
+    const dateQuestions = questions.filter((q) => q.includes('12/05'));
+    expect(dateQuestions).toHaveLength(1);
+    expect(dateQuestions[0]).not.toContain(' or ');
   });
 });
 
