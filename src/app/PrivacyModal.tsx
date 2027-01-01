@@ -63,9 +63,19 @@ export function PrivacyModal() {
       }}
     >
       <div className="modal-card" ref={dialogRef}>
-        <h2 id="privacy-title" className="modal-title">
-          Privacy &amp; data handling
-        </h2>
+        <div className="modal-header">
+          <h2 id="privacy-title" className="modal-title">
+            Privacy &amp; data handling
+          </h2>
+          <button
+            type="button"
+            className="modal-close-btn"
+            aria-label="Close privacy dialog"
+            onClick={() => setPrivacyModalOpen(false)}
+          >
+            ×
+          </button>
+        </div>
         <div className="modal-body">
           <p>
             <strong>Local only (default):</strong> Your client message stays inside this browser. No network
