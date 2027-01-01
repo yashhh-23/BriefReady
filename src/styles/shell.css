@@ -105,9 +105,6 @@ body {
   transform: skewX(-18deg);
 }
 .brand-strokes span:nth-child(2) {
-  height: 14px;
-}
-.brand-strokes span:nth-child(3) {
   height: 18px;
 }
 

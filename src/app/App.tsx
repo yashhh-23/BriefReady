@@ -55,7 +55,6 @@ function WorkspaceShell() {
             <span className="brand-strokes" aria-hidden="true">
               <span />
               <span />
-              <span />
             </span>
             BriefReady
           </button>
