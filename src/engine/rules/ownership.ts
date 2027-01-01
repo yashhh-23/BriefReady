@@ -77,7 +77,16 @@ export function extractOwnershipCandidates(
       reasonCode = 'EXISTING_ASSET';
     } else {
       const verb = span.verb;
-      const actionLabel = verb === 'create' ? 'creates' : verb === 'build' ? 'builds' : verb === 'design' ? 'designs' : 'supplies';
+      const actionLabel =
+        verb === 'create'
+          ? 'creates'
+          : verb === 'build'
+            ? 'builds'
+            : verb === 'design'
+              ? 'designs'
+              : verb === 'edit' || verb === 'retouch'
+                ? 'edits'
+                : 'supplies';
       value = `${span.actor} ${actionLabel} ${canonicalAsset}`;
       reasonCode = 'ACTOR_ASSET_OWNERSHIP';
     }

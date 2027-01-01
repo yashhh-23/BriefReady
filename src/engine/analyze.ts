@@ -13,8 +13,9 @@ import { topicPhaseOf } from '../domain/phase';
 import { classifyToDecisions } from './classify';
 import { detectMissingGaps } from './gaps';
 import { groupCandidates } from './group';
+import { reconcileCandidates } from './reconcile';
 import { extractOwnershipCandidates } from './rules/ownership';
-import { splitIntoClauses } from './rules/polarity';
+import { splitIntoClauses, type Clause } from './rules/polarity';
 import { getClauseSpans } from './rules/clauseSpans';
 import { extractFeaturePhrases } from './rules/featureExtraction';
 import { IntervalSet } from './rules/intervals';
@@ -37,6 +38,7 @@ export interface AnalyzeOptions {
 
 interface CollectedAnalysis {
   candidates: CandidateFinding[];
+  clauses: Clause[];
   phrases: FeaturePhrase[];
   unclassified: UnclassifiedSentence[];
   diagnostics: Diagnostic[];
@@ -47,6 +49,8 @@ interface CollectedAnalysis {
   hasMenu: boolean;
   hasCopy: boolean;
   hasPhotos: boolean;
+  hasLogo: boolean;
+  hasFormat: boolean;
   pageList?: PageList;
   hasPromptInjection: boolean;
   totalNonEnglishHits: number;
@@ -181,6 +185,7 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
 
   const sentences = segmentSource(source, segmenter);
   const allCandidates: CandidateFinding[] = [];
+  const allClauses: Clause[] = [];
   // Phrases no specialized rule covered. They share the candidate budget so one cap bounds all automatic extraction.
   const phrases: FeaturePhrase[] = [];
   const unclassified: UnclassifiedSentence[] = [];
@@ -192,6 +197,8 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
   let hasMenu = false;
   let hasCopy = false;
   let hasPhotos = false;
+  let hasLogo = false;
+  let hasFormat = false;
   let hasPromptInjection = false;
   let totalNonEnglishHits = 0;
   let hasSpeakerLabels = false;
@@ -234,6 +241,10 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
     const sentenceAbsent: string[] = [];
     const sentenceAsks: CandidateFinding[] = [];
     for (const clause of polarityResult.clauses) {
+      allClauses.push(clause);
+      if (/\b(?:svg|png|pdf|eps|ai|jpg|jpeg|webp|vector|file\s+formats?)\b/i.test(clause.text)) {
+        hasFormat = true;
+      }
       sentenceAbsent.push(...getClauseSpans(clause, profile).absentObjects);
       if (clause.polarity === 'included' && !clause.uncertain && !clause.conditional && !clause.inquiry) {
         const one = resolveBuildOne(clause.text, clause.start, absentObjects, revision);
@@ -242,6 +253,9 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
       // "Please display it." may remove an earlier question while resolving "it", so that clause is not capped.
       const scopeBudget = INCLUDE_PRONOUN_RE.test(clause.text) ? Number.POSITIVE_INFINITY : budget();
       const scopeRes = extractScopeCandidates(clause, profile, revision, false, scopeBudget);
+      if (scopeRes.candidates.some((c) => c.topic.field === 'deliverable' && c.topic.subject === 'logo' && c.kind === 'confirmed' && c.scope === 'included')) {
+        hasLogo = true;
+      }
       if (scopeRes.isSinglePage) isSinglePage = true;
       if (scopeRes.isSiteRequest) isSiteRequest = true;
       if (scopeRes.isNonSiteRequest) isNonSiteRequest = true;
@@ -327,6 +341,7 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
 
   return {
     candidates: allCandidates,
+    clauses: allClauses,
     phrases,
     unclassified,
     diagnostics,
@@ -337,6 +352,8 @@ function collectCandidates(options: Omit<AnalyzeOptions, 'nextId'>): CollectedAn
     hasMenu,
     hasCopy,
     hasPhotos,
+    hasLogo,
+    hasFormat,
     ...(pageList ? { pageList } : {}),
     hasPromptInjection,
     totalNonEnglishHits,
@@ -363,7 +380,8 @@ function finalizeAnalysis(
   },
 ): AnalysisResult {
   const { source, revision, profile, nextId, startedAt, collectionMs } = options;
-  const grouped = groupCandidates(collected.candidates);
+  const reconciled = reconcileCandidates(collected.candidates, collected.clauses, revision);
+  const grouped = groupCandidates(reconciled);
   const suggestedProfile: ProfileId = collected.isSiteRequest ? 'website' : 'general';
   const decisions = classifyToDecisions(grouped, nextId);
 
@@ -405,6 +423,8 @@ function finalizeAnalysis(
       hasMenu: collected.hasMenu,
       hasCopy: collected.hasCopy,
       hasPhotos: collected.hasPhotos,
+      hasLogo: collected.hasLogo,
+      hasFormat: collected.hasFormat,
       hasDeliverable,
       hasFlexibleTiming,
       hasLowCoverage,

@@ -23,9 +23,13 @@ const ProfileFieldSchema = z.object({
   requiredWhen: z.enum([
     'always',
     'site_request',
+    'site_needs_scope',
+    'site_needs_action',
+    'site_needs_content',
     'has_menu',
     'has_copy',
     'has_photos',
+    'has_logo',
     'has_assets',
     'deliverable_known',
   ]),

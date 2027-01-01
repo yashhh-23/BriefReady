@@ -17,6 +17,23 @@
       "order": 1
     },
     {
+      "topicKey": "logo.formats",
+      "field": "file_format",
+      "subject": "logo",
+      "phase": "delivery",
+      "label": "File formats",
+      "category": "scope",
+      "question": "Which file formats do you need for the logo (for example, SVG, PNG, or PDF)?",
+      "missingReason": "A logo was requested, but no output file formats were specified.",
+      "requiredWhen": "has_logo",
+      "skipIfTopics": [
+        "deliverable|format_svg",
+        "deliverable|format_png",
+        "deliverable|format_pdf"
+      ],
+      "order": 2
+    },
+    {
       "topicKey": "delivery.date",
       "field": "date",
       "subject": "delivery",
@@ -30,7 +47,7 @@
         "timing_flexible",
         "launch.date"
       ],
-      "order": 2
+      "order": 3
     },
     {
       "topicKey": "acceptance",
@@ -42,7 +59,7 @@
       "question": "What will you check before approving the final work?",
       "missingReason": "No approval or acceptance criteria were stated.",
       "requiredWhen": "deliverable_known",
-      "order": 3
+      "order": 4
     }
   ],
   "dictionaries": {
@@ -146,7 +163,8 @@
       "end of month",
       "eow",
       "eom",
-      "shortly"
+      "shortly",
+      "quickly"
     ],
     "flexibleTimeTerms": [
       "flexible",

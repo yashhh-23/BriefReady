@@ -501,7 +501,13 @@ export function extractTimeAndCostCandidates(
         clauseSpan,
         category: 'timing',
         questionTemplate:
-          milestone === 'launch' ? 'Which date should the site go live?' : `Which exact date should ${milestone} be ready?`,
+          m[0].toLowerCase() === 'quickly'
+            ? milestone === 'launch' || (milestone === 'delivery' && profile.id === 'website')
+              ? 'What launch date does "quickly" mean?'
+              : `What date does "quickly" mean for ${milestone}?`
+            : milestone === 'launch'
+              ? 'Which date should the site go live?'
+              : `Which exact date should ${milestone} be ready?`,
         sourceOrder: start,
       });
     }

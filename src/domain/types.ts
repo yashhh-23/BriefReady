@@ -172,7 +172,18 @@ interface ProfileField {
   category: QuestionCategory;
   question: string;
   missingReason: string;
-  requiredWhen: 'always' | 'site_request' | 'has_menu' | 'has_copy' | 'has_photos' | 'has_assets' | 'deliverable_known';
+  requiredWhen:
+    | 'always'
+    | 'site_request'
+    | 'site_needs_scope'
+    | 'site_needs_action'
+    | 'site_needs_content'
+    | 'has_menu'
+    | 'has_copy'
+    | 'has_photos'
+    | 'has_logo'
+    | 'has_assets'
+    | 'deliverable_known';
   skipIfTopics?: string[];
   skipIfExcluded?: string[];
   skipIfSinglePage?: boolean;

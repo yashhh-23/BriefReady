@@ -1,6 +1,7 @@
 import { getEnclosingClause, normalizeToken } from '../../domain/evidence';
 import { detectPhaseCue } from '../../domain/phase';
 import type { CandidateFinding, ReviewProfile, SentenceSegment, Span, Token } from '../../domain/types';
+import { isWithdrawalClause } from '../reconcile';
 import { tokenizeSentence } from '../tokenize';
 import { getCompiledProfileSets } from './profileCache';
 
@@ -192,6 +193,10 @@ interface SplitIndex {
   postfixFrom: number[];
   /** Smallest completion index >= k of a "not included" / "isn't included" cue. */
   notIncludedFrom: number[];
+  /** First index >= k holding a launch-phase cue start ("at launch", "phase one"). */
+  nextLaunchCue: number[];
+  /** First index >= k holding a phase-two cue start ("phase two", "phase 2", "v2", "after launch"). */
+  nextPhaseTwoCue: number[];
 }
 
 function buildSplitIndex(group: Token[]): SplitIndex {
@@ -202,12 +207,26 @@ function buildSplitIndex(group: Token[]): SplitIndex {
   const readyFrom: number[] = new Array<number>(T + 3).fill(NEVER);
   const postfixFrom: number[] = new Array<number>(T + 3).fill(NEVER);
   const notIncludedFrom: number[] = new Array<number>(T + 3).fill(NEVER);
+  const nextLaunchCue: number[] = new Array<number>(T + 3).fill(NEVER);
+  const nextPhaseTwoCue: number[] = new Array<number>(T + 3).fill(NEVER);
   const leaveOut: number[] = new Array<number>(T).fill(NEVER);
   for (let i = T - 1; i >= 0; i--) {
     const n = norms[i]!;
     const next = norms[i + 1];
     nextEmbedded[i] = (n === 'no' && i >= 1 && norms[i - 1] === 'with') || EMBEDDED_EXCLUSION_PREPOSITIONS.has(n) ? i : nextEmbedded[i + 1]!;
     nextUncertain[i] = UNCERTAIN_LEADS.has(n) ? i : nextUncertain[i + 1]!;
+
+    const isLaunchHere =
+      (n === 'at' || n === 'for' || n === 'before' || n === 'on') && next === 'launch' ||
+      n === 'phase' && (next === 'one' || next === '1' || next === 'i');
+    const isPhaseTwoHere =
+      n === 'phase' && (next === 'two' || next === '2' || next === 'ii') ||
+      (n === 'second' || n === 'future' || n === 'next') && next === 'phase' ||
+      n === 'after' && next === 'launch' ||
+      n === 'v2' ||
+      n === 'post-launch';
+    nextLaunchCue[i] = isLaunchHere ? i : nextLaunchCue[i + 1]!;
+    nextPhaseTwoCue[i] = isPhaseTwoHere ? i : nextPhaseTwoCue[i + 1]!;
 
     let ready = NEVER;
     if (PREFIX_CUES.has(n) || CONTRACTION_NEGATIONS.has(n) || n === 'not') ready = i;
@@ -227,15 +246,19 @@ function buildSplitIndex(group: Token[]): SplitIndex {
     notIncludedFrom[i] = Math.min(notIncluded, notIncludedFrom[i + 1]!);
     readyFrom[i] = Math.min(ready, postfix, readyFrom[i + 1]!);
   }
-  return { norms, nextEmbedded, nextUncertain, leaveOut, readyFrom, postfixFrom, notIncludedFrom };
+  return { norms, nextEmbedded, nextUncertain, leaveOut, readyFrom, postfixFrom, notIncludedFrom, nextLaunchCue, nextPhaseTwoCue };
 }
 
-/** First comma / "and" in (lo, hi-1) where the intent changes, or -1. Mirrors the head/tail cue rules on index ranges. */
+const UNDECIDED_TAIL_RE = /\b(?:(?:have|has|had|are|is|am)?\s*not\s+(?:yet\s+)?(?:decided|confirmed|fixed|finali[sz]ed|settled|chosen|sure|certain)|undecided)\b/i;
+
+/** First comma / "and" in (lo, hi-1) where the intent or phase changes, or -1. Mirrors the head/tail cue rules on index ranges. */
 function findIntentChange(group: Token[], ix: SplitIndex, lo: number, hi: number): number {
   const { norms } = ix;
   const headNegativeAfter = ix.readyFrom[lo]!;
   const headStartsUncertain = UNCERTAIN_LEADS.has(norms[lo]!);
   const firstUncertain = ix.nextUncertain[lo]!;
+  const firstLaunch = ix.nextLaunchCue[lo]!;
+  const firstPhaseTwo = ix.nextPhaseTwoCue[lo]!;
   for (let j = lo + 1; j < hi - 1; j++) {
     const tok = group[j]!;
     if (tok.raw !== ',' && tok.norm !== 'and') continue;
@@ -250,7 +273,13 @@ function findIntentChange(group: Token[], ix: SplitIndex, lo: number, hi: number
     const tailStartsUncertain = !headStartsUncertain && firstUncertain >= j && UNCERTAIN_LEADS.has(tailNorm);
     const tailHasPostposedNegative =
       !headNegative && POSTPOSED_TAIL_LEADS.has(tailNorm) && (ix.postfixFrom[t]! < hi || ix.notIncludedFrom[t + 1]! < hi);
-    if ((!headNegative && tailStartsNegative) || (headNegative && tailStartsPositive) || tailHasPostposedNegative || tailStartsUncertain) {
+    // O(1) opposite-phase split ("three pages at launch and five pages in phase two").
+    const hLaunch = firstLaunch < j;
+    const hP2 = firstPhaseTwo < j;
+    const tLaunch = ix.nextLaunchCue[t]! < hi;
+    const tP2 = ix.nextPhaseTwoCue[t]! < hi;
+    const phaseChange = (hLaunch && !hP2 && tP2 && !tLaunch) || (hP2 && !hLaunch && tLaunch && !tP2);
+    if ((!headNegative && tailStartsNegative) || (headNegative && tailStartsPositive) || tailHasPostposedNegative || tailStartsUncertain || phaseChange) {
       return j;
     }
   }
@@ -470,8 +499,13 @@ export function splitIntoClauses(
     // Candidate objects past the caller's budget would be discarded, so they are not built.
     const budgetLeft = candidates.length < maxCandidates;
 
+    // Pure date/budget withdrawal clauses ("Ignore that date", "we have not decided yet") are retractions, not exclusions.
+    const isRetractionOrUndecided =
+      isWithdrawalClause(clauseText) ||
+      (UNDECIDED_TAIL_RE.test(clauseText) && !sets.knownFeatureTests.some(({ re }) => re.test(clauseNorm)));
+
     // Emit explicit exclusions per matched feature (e.g. "no map or login" -> map excluded, login excluded)
-    if (budgetLeft && hasExclusion && !uncertain && !conditional && !speakerPrefix && !hasPromptInjection) {
+    if (budgetLeft && hasExclusion && !isRetractionOrUndecided && !uncertain && !conditional && !speakerPrefix && !hasPromptInjection) {
       // Prefix cues ("no map") scope over the words after them; postfix cues ("map is out of scope") over the words before.
       const scopedNorm = normalizeToken(
         (isPostfixCue ? group.slice(0, negIndex) : group.slice(negIndex)).map((t) => t.raw).join(' '),

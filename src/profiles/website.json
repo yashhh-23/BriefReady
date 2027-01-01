@@ -17,6 +17,19 @@
       "order": 1
     },
     {
+      "topicKey": "page.scope",
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch",
+      "label": "Page scope",
+      "category": "scope",
+      "question": "Is this a single page or a multi-page site, and which pages are essential?",
+      "missingReason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+      "requiredWhen": "site_needs_scope",
+      "skipIfSinglePage": true,
+      "order": 2
+    },
+    {
       "topicKey": "page.list",
       "field": "page_scope",
       "subject": "page_list",
@@ -27,7 +40,31 @@
       "missingReason": "A page count or range was mentioned without listing the pages.",
       "requiredWhen": "site_request",
       "skipIfSinglePage": true,
-      "order": 2
+      "order": 3
+    },
+    {
+      "topicKey": "visitor.action",
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch",
+      "label": "Key functionality",
+      "category": "scope",
+      "question": "What must visitors be able to do at launch?",
+      "missingReason": "No essential visitor actions or features were specified for launch.",
+      "requiredWhen": "site_needs_action",
+      "order": 4
+    },
+    {
+      "topicKey": "content.provider",
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch",
+      "label": "Content provider",
+      "category": "dependencies",
+      "question": "Who will supply the final copy and images?",
+      "missingReason": "No owner was named to supply the final copy and images.",
+      "requiredWhen": "site_needs_content",
+      "order": 5
     },
     {
       "topicKey": "menu.provider",
@@ -39,7 +76,7 @@
       "question": "Who will supply the menu and prices?",
       "missingReason": "A menu was requested, but no owner was named to supply the menu items and prices.",
       "requiredWhen": "has_menu",
-      "order": 3
+      "order": 6
     },
     {
       "topicKey": "copy.provider",
@@ -51,7 +88,7 @@
       "question": "Who will supply the written copy for the site?",
       "missingReason": "Written copy ownership was not specified.",
       "requiredWhen": "has_copy",
-      "order": 4
+      "order": 7
     },
     {
       "topicKey": "launch.date",
@@ -67,7 +104,7 @@
         "timing_flexible",
         "delivery.date"
       ],
-      "order": 5
+      "order": 8
     },
     {
       "topicKey": "acceptance",
@@ -79,7 +116,7 @@
       "question": "What will you check before approving it?",
       "missingReason": "No approval or launch acceptance criteria were stated.",
       "requiredWhen": "deliverable_known",
-      "order": 6
+      "order": 9
     }
   ],
   "dictionaries": {
@@ -183,7 +220,8 @@
       "end of month",
       "eow",
       "eom",
-      "shortly"
+      "shortly",
+      "quickly"
     ],
     "flexibleTimeTerms": [
       "flexible",

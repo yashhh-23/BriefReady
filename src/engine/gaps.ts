@@ -6,6 +6,8 @@ export interface GapContext {
   hasMenu: boolean;
   hasCopy: boolean;
   hasPhotos: boolean;
+  hasLogo?: boolean;
+  hasFormat?: boolean;
   hasDeliverable: boolean;
   hasFlexibleTiming: boolean;
   hasLowCoverage: boolean;
@@ -60,6 +62,34 @@ export function detectMissingGaps(
       !ctx.isSinglePage &&
       !d.finding.topic.phase.includes('phase_two'),
   );
+  const hasAnyPageScope = ctx.isSinglePage || existingDecisions.some(
+    (d) => d.finding.topic.field === 'page_count' || d.finding.topic.field === 'page_scope',
+  );
+  const hasAnyFeature = ctx.hasMenu || existingDecisions.some(
+    (d) => d.finding.topic.field === 'feature' && d.finding.kind === 'confirmed' && d.finding.scope === 'included',
+  );
+  const hasContentOwnership = ctx.hasCopy || ctx.hasPhotos || existingDecisions.some(
+    (d) =>
+      d.finding.topic.field === 'ownership' &&
+      ['copy', 'text', 'content', 'photos', 'images'].includes(d.finding.topic.subject),
+  );
+  // Check whether the request explicitly is a minimal/vague site request ("Build a modern website quickly")
+  // rather than a focused sub-request or a request that already specifies pages, features, ownership, budget, or dates.
+  const hasSpecificDetail = existingDecisions.some((d) => {
+    const { field, subject } = d.finding.topic;
+    if (field === 'deliverable' && subject !== 'site') return true;
+    if (field === 'feature' || field === 'exclusion' || field === 'ownership' || field === 'budget' || field === 'price') return true;
+    if (field === 'date' && d.finding.reasonCode === 'VALID_ABSOLUTE_DATE') return true;
+    if (field === 'date' && d.finding.reasonCode === 'COMPETING_VALUES') return true;
+    return false;
+  });
+  const isBareSiteRequest =
+    ctx.isSiteRequest &&
+    ctx.hasDeliverable &&
+    !hasAnyPageScope &&
+    !hasAnyFeature &&
+    !hasSpecificDetail &&
+    existingDecisions.filter((d) => d.finding.topic.field === 'date').length <= 1;
 
   for (const field of orderedFields) {
     // Check applicability triggers
@@ -75,6 +105,10 @@ export function detectMissingGaps(
     if (field.requiredWhen === 'has_menu' && !ctx.hasMenu) continue;
     if (field.requiredWhen === 'has_copy' && !ctx.hasCopy) continue;
     if (field.requiredWhen === 'has_photos' && !ctx.hasPhotos) continue;
+    if (field.requiredWhen === 'has_logo' && (!ctx.hasLogo || ctx.hasFormat)) continue;
+    if (field.requiredWhen === 'site_needs_scope' && (!isBareSiteRequest || hasAnyPageScope)) continue;
+    if (field.requiredWhen === 'site_needs_action' && (!isBareSiteRequest || hasAnyFeature)) continue;
+    if (field.requiredWhen === 'site_needs_content' && (!isBareSiteRequest || hasContentOwnership)) continue;
     if (field.requiredWhen === 'site_request') {
       if (!ctx.isSiteRequest) continue;
       if (field.skipIfSinglePage && ctx.isSinglePage) continue;

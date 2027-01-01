@@ -33,9 +33,23 @@ export function deriveBrief(state: ReviewState): DerivedBrief {
   );
   const facts = factDecisions.map((d) => getPhasedWording(d, getDisplayWording(d)));
 
+  // Final invariant: if a single-valued milestone/phase (date or budget) is already confirmed in `facts`,
+  // never emit a contradictory "To be confirmed" open label for that same milestone/phase.
+  const confirmedSingleKeys = new Set<string>();
+  for (const d of factDecisions) {
+    const { field, subject, phase } = d.finding.topic;
+    if (field === 'date' || field === 'budget') {
+      confirmedSingleKeys.add(`${field}|${subject}|${phase}`);
+    }
+  }
+
   const seenOpen = new Set<string>();
   const openLabels: string[] = [];
   for (const d of openDecisions) {
+    const { field, subject, phase } = d.finding.topic;
+    if ((field === 'date' || field === 'budget') && confirmedSingleKeys.has(`${field}|${subject}|${phase}`)) {
+      continue;
+    }
     const label = formatTopicLabel(d);
     const key = label.toLowerCase();
     if (!seenOpen.has(key)) {

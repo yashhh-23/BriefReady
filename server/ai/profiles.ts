@@ -20,14 +20,24 @@ export const SERVER_PROFILES: Record<SupportedProfileId, ServerProfileDescriptor
     version: '1.0.0',
     name: 'General project',
     focus: 'logos, brochures, documents and other non-website requests',
-    topics: ['Deliverable', 'Delivery date', 'Acceptance criteria'],
+    topics: ['Deliverable', 'File formats', 'Delivery date', 'Acceptance criteria'],
   },
   website: {
     id: 'website',
     version: '1.0.0',
     name: 'Website & landing page',
     focus: 'websites, landing pages, redesigns and web features with content ownership',
-    topics: ['Deliverable', 'Page list', 'Menu provider', 'Copy provider', 'Launch date', 'Acceptance criteria'],
+    topics: [
+      'Deliverable',
+      'Page scope',
+      'Page list',
+      'Key functionality',
+      'Content provider',
+      'Menu provider',
+      'Copy provider',
+      'Launch date',
+      'Acceptance criteria',
+    ],
   },
 };
 

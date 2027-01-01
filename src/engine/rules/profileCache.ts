@@ -2,7 +2,7 @@ import { normalizeToken } from '../../domain/evidence';
 import type { ReviewProfile } from '../../domain/types';
 
 const ACTOR_RE_SRC =
-  String.raw`(we(?:\s*['\u2019\u2018]\s*ll|\s+will)?|i(?:\s*['\u2019\u2018]\s*ll|\s+will)?|you(?:\s*['\u2019\u2018]\s*ll|\s+will)?|the\s+client\s+will)\s+(send|supply|provide|create|deliver|write|shoot|prepare|build|design)\s+`;
+  String.raw`(we(?:\s*['\u2019\u2018]\s*ll|\s+will)?|i(?:\s*['\u2019\u2018]\s*ll|\s+will)?|you(?:\s*['\u2019\u2018]\s*ll|\s+will)?|the\s+client\s+will)\s+(send|supply|provide|create|deliver|write|shoot|prepare|build|design|edit|retouch)\s+`;
 // "We already have a logo", "We've got the photos", "Our logo is ready": the asset exists, nobody has to make it.
 const EXISTING_RE_SRC =
   String.raw`\b(?:we|i)(?:\s*['\u2019\u2018]\s*ve|\s+have|\s+already\s+have|\s+got|\s+own)(?:\s+already)?(?:\s+got)?\s+`;
