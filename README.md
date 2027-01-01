@@ -4,42 +4,48 @@
 
 **Turn a client message into a project brief, a checklist and the questions worth asking next.**
 
-[**Open BriefReady ↗**](https://briefready-sigma-nine.vercel.app/) · [Try the café example](#try-the-café-example) · [Run locally](#run-locally) · [Architecture](docs/architecture.md)
+[**Try BriefReady ↗**](https://briefready-sigma-nine.vercel.app/) · [Preview a reply](#preview-a-reply) · [Run locally](#run-locally) · [Architecture](docs/architecture.md)
 
-Local review runs in your browser. No sign-in or API key required.
+Local review runs in your browser. No account or API key required.
 
 </div>
 
-[![BriefReady highlights “one-page site” in the original café message beside the matching review decision. Open the live app.](docs/images/evidence.jpg)](https://briefready-sigma-nine.vercel.app/)
+[![Typing a café request, reviewing its source evidence, confirming five findings and opening the deliverables and four client questions](docs/images/review.gif)](https://briefready-sigma-nine.vercel.app/)
+
+*Recorded in Local only mode on the [live app](https://briefready-sigma-nine.vercel.app/). [Read the resulting brief](docs/images/brief.jpg) or [view the four questions](docs/images/questions.jpg).*
 
 ## Try the café example
 
 > Build a one-page site for our café with a menu and a map. We’ll send the photos. Make it modern and launch ASAP. No online ordering at launch.
 
-A freelancer can start building the map. Can they promise a launch date? Who supplies the prices? BriefReady connects each finding to the client's words so you can check the scope before you reply.
+The café owner promised photos. Who supplies the menu and prices? BriefReady lets you check the exact words behind each finding before you agree to the work.
 
-1. [Open the app](https://briefready-sigma-nine.vercel.app/), select **Use café example**, leave **Local only** selected and click **Review request**.
-2. Select a finding to see its exact quote. After checking the five supported items, choose **Confirm all evidence-backed items**.
-3. Open **View draft & reply**. Switch between **Client questions**, **Project brief**, **Deliverables** and **Brief + questions**. Copy the version you need.
+1. Choose **Use café example** and **Review request**. Select a finding to highlight its source.
+2. Check the five supported findings. The page, menu and map belong on the checklist. The client supplies photos. Online ordering stays out of launch scope.
+3. Choose **Confirm all evidence-backed items** and **View draft & reply**. Edit the four questions about the menu, launch date, approval and visual style, then copy your reply.
 
-| What the client said | What goes into the review |
-| --- | --- |
-| “a one-page site … with a menu and a map” | Three deliverables |
-| “We’ll send the photos” | The client supplies photos. Menu ownership stays open. |
-| “No online ordering at launch” | An explicit exclusion from launch scope |
-| “modern” and “ASAP” | Ask for a visual reference and a launch date. Also ask how the client will approve the work. |
+<details>
+<summary><strong>Explore the workflow in four screenshots</strong></summary>
 
-| Start with the original message | Leave with four specific questions |
+| 01 · Client request | 02 · Evidence review |
 | :---: | :---: |
-| [![Request screen with the café message and local mode selected](docs/images/request.jpg)](docs/images/request.jpg) | [![Client questions about the menu, launch, approval and style](docs/images/questions.jpg)](docs/images/questions.jpg) |
+| [![Café message in the request editor](docs/images/request.jpg)](docs/images/request.jpg) | [![Highlighted source phrase alongside review decisions](docs/images/evidence.jpg)](docs/images/evidence.jpg) |
+| **03 · Project brief** | **04 · Client questions** |
+| [![Confirmed scope, responsibilities, exclusions and pending decisions](docs/images/brief.jpg)](docs/images/brief.jpg) | [![Four questions ready to copy](docs/images/questions.jpg)](docs/images/questions.jpg) |
 
-## Preview a client answer
+</details>
 
-Select **Client questions → Edit & reorder → Preview answer** on the first question. Try the hypothetical reply *“I’ll send the menu by 10 March 2027.”* and click **Preview changes**.
+## Preview a reply
 
-The simulator proposes a menu supplier and a menu deadline. **The website launch date stays open.** A hypothetical answer cannot be applied. For a real reply, switch to **Paste an actual client reply**, review the changes and confirm the proposed findings after applying.
+**“I’ll send the menu by 10 March 2027.”** Does that settle the launch date?
 
-[![Local simulator preview showing a proposed menu deadline, the resolved provider question and three remaining decisions](docs/images/answer.jpg)](docs/images/answer.jpg)
+Open **Client questions → Edit & reorder → Preview answer** on the menu question. Enter the reply in hypothetical mode and select **Preview changes**.
+
+[![Typing a hypothetical answer into the simulator. The preview adds a menu deadline, identifies the supplier and leaves three decisions open.](docs/images/reply.gif)](docs/images/answer.jpg)
+
+The local simulator assigns 10 March to the **menu**. The **website launch** stays open alongside design and approval. [Inspect the full preview](docs/images/answer.jpg).
+
+Hypothetical replies leave the draft untouched. For a real reply, choose **Paste an actual client reply**, check the changes, apply the reply and review the proposed findings.
 
 ## What happens when the request is messy?
 
