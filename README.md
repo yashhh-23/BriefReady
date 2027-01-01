@@ -1,184 +1,122 @@
+<div align="center">
+
 # BriefReady
 
-**Local-first, evidence-backed freelance request reviewer and brief builder (Round 2).**
+**Turn a client message into a project brief, a checklist and the questions worth asking next.**
 
-[Open Live App](https://briefready-sigma-nine.vercel.app/) · [Key Features](#key-features) · [Privacy & Security](#privacy--security-boundary) · [Getting Started](#getting-started) · [Architecture](docs/architecture.md)
+[**Open BriefReady ↗**](https://briefready-sigma-nine.vercel.app/) · [Try the café example](#try-the-café-example) · [Run locally](#run-locally) · [Architecture](docs/architecture.md)
 
-BriefReady lets a freelancer paste a real client message, inspect every extracted claim against exact verbatim quotes, resolve ambiguities or exclusions, and copy a trustworthy brief, deliverables checklist, or short client reply. There is no sign-in and no database.
+Local review runs in your browser. No sign-in or API key required.
 
-![BriefReady highlights ASAP in the original client request beside the evidence inspector and proposed launch-date question.](docs/images/review.png)
+</div>
+
+[![BriefReady highlights “one-page site” in the original café message beside the matching review decision. Open the live app.](docs/images/evidence.jpg)](https://briefready-sigma-nine.vercel.app/)
+
+## Try the café example
+
+> Build a one-page site for our café with a menu and a map. We’ll send the photos. Make it modern and launch ASAP. No online ordering at launch.
+
+A freelancer can start building the map. Can they promise a launch date? Who supplies the prices? BriefReady connects each finding to the client's words so you can check the scope before you reply.
+
+1. [Open the app](https://briefready-sigma-nine.vercel.app/), select **Use café example**, leave **Local only** selected and click **Review request**.
+2. Select a finding to see its exact quote. After checking the five supported items, choose **Confirm all evidence-backed items**.
+3. Open **View draft & reply**. Switch between **Client questions**, **Project brief**, **Deliverables** and **Brief + questions**. Copy the version you need.
+
+| What the client said | What goes into the review |
+| --- | --- |
+| “a one-page site … with a menu and a map” | Three deliverables |
+| “We’ll send the photos” | The client supplies photos. Menu ownership stays open. |
+| “No online ordering at launch” | An explicit exclusion from launch scope |
+| “modern” and “ASAP” | Ask for a visual reference and a launch date. Also ask how the client will approve the work. |
+
+| Start with the original message | Leave with four specific questions |
+| :---: | :---: |
+| [![Request screen with the café message and local mode selected](docs/images/request.jpg)](docs/images/request.jpg) | [![Client questions about the menu, launch, approval and style](docs/images/questions.jpg)](docs/images/questions.jpg) |
+
+## Preview a client answer
+
+Select **Client questions → Edit & reorder → Preview answer** on the first question. Try the hypothetical reply *“I’ll send the menu by 10 March 2027.”* and click **Preview changes**.
+
+The simulator proposes a menu supplier and a menu deadline. **The website launch date stays open.** A hypothetical answer cannot be applied. For a real reply, switch to **Paste an actual client reply**, review the changes and confirm the proposed findings after applying.
+
+[![Local simulator preview showing a proposed menu deadline, the resolved provider question and three remaining decisions](docs/images/answer.jpg)](docs/images/answer.jpg)
+
+## What happens when the request is messy?
+
+- **Conflicting scope.** Try “Build a website with 3 pages. We want 5 pages at launch.” Compare the quotes and ask one question about the count before committing to either value.
+- **Missing features.** Check the coverage prompts or select an overlooked phrase in the source and add it manually.
+- **Changing requirements.** Editing the source blocks copying until you cancel or rerun the review. Reanalysis resets approvals. Undo restores the previous review.
+- **Too many questions.** Edit, reorder or hide individual prompts. A hidden question stays open in the brief until the underlying decision is resolved.
+
+BriefReady accepts one message of up to 10,000 Unicode code points. Short English requests work best. Check unusual feature names, complex conditions and mixed-language messages manually.
+
+## How it works
+
+The local engine extracts candidate facts, keeps their positions in the source, reconciles corrections and groups related findings. The selected **Website** or **General** profile determines which missing details to ask about. The editor and clipboard use the same review state.
+
+| Location | Responsibility |
+| --- | --- |
+| [src/app](src/app) · [src/features](src/features) | React workspace, source highlights, review controls and reply preview |
+| [src/domain](src/domain) · [src/profiles](src/profiles) | TypeScript decision types, evidence checks and Zod-validated project profiles |
+| [src/engine](src/engine) | Extraction, reconciliation, coverage, gap detection and AI suggestion comparison |
+| [src/review](src/review) · [src/outputs](src/outputs) | Decision state, grouped questions and plain-text formatting |
+| [src/storage](src/storage) · [src/adapters](src/adapters) | Opt-in recovery and browser integrations |
+| [api/analyze.ts](api/analyze.ts) · [server/ai](server/ai) · [shared](shared) | Vercel endpoint, provider routing and shared contracts |
+| [tests](tests) | Fixtures, unit tests, integration tests, browser journeys and benchmarks |
+
+### Data and privacy
+
+**Local only** is the default. Analysis and answer previews run in the browser. Draft saving is off by default. If enabled, one draft is stored in IndexedDB and expires 24 hours after the last successful save. Private notes, AI consent and undo history are excluded. Avoid enabling recovery on shared devices.
+
+**AI-assisted** asks for consent before sending the request through `POST /api/analyze` to configured external providers. Recoverable failures can route the same message to another provider in order of preference — Groq, Gemini, then OpenRouter. Suggestions need verifiable source quotes and reviewer approval. Local review remains available if providers fail. Remove sensitive client information before opting in.
+
+## Run locally
+
+Use Node.js 24 (pinned in [`.nvmrc`](.nvmrc)) and npm.
+
+```bash
+git clone https://github.com/yashhh-23/BriefReady.git
+cd BriefReady
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. The local workflow works without credentials. The Vite development server alone does not serve the AI endpoint.
 
 <details>
-<summary><strong>Preview the combined brief &amp; client questions output</strong></summary>
+<summary><strong>Enable optional AI assistance</strong></summary>
 
-![Combined BriefReady output showing confirmed scope, client responsibilities, exclusions, and four open client questions.](docs/images/brief.png)
+Copy [`.env.example`](.env.example) to `.env.local` and configure at least one provider. Keep credentials server-side. Never commit them or use a `VITE_` prefix for secrets.
+
+| Provider | Server environment | Default model |
+| --- | --- | --- |
+| Groq | `GROQ_API_KEY`, optional `GROQ_MODEL` | `openai/gpt-oss-20b` |
+| Gemini | `GEMINI_API_KEY`, optional `GEMINI_MODEL` | `gemini-2.5-flash` |
+| OpenRouter | `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` | Explicit model required |
+
+Run `npx vercel dev` to serve the frontend and API together. For deployment, set the same variables in Vercel. Leave `ALLOWED_ORIGIN` empty for same-host requests. The daily request cap and provider cooldowns are held in memory per serverless instance. They do not enforce a shared global spending limit.
+
+See [server configuration](server/ai/config.ts) and [deployment settings](vercel.json).
 
 </details>
 
-## Two modes
-
-| Mode | What runs | What leaves the browser |
-| --- | --- | --- |
-| **Local only** (default) | The deterministic rule engine in the browser. | Nothing. No request is made. |
-| **AI-assisted** (opt-in, consent each review) | The same local engine, plus a request to the same-origin serverless function `POST /api/analyze`, which forwards the message to an AI provider. | The pasted message text goes to the BriefReady server and then to one of Groq, Gemini, or OpenRouter. |
-
-AI suggestions are only proposals. Each one must quote the source verbatim and pass the same evidence checks as local findings before it can be applied, and it never replaces a local decision on its own. If the endpoint is unconfigured, rate limited, times out, or fails, the app keeps the local review.
-
----
-
-## Key Features
-
-- **Immutable source & UTF-16 evidence spans:** Stores the exact textarea value verbatim (up to 10,000 Unicode code points; blocks empty, whitespace-only, and invisible-only input without silent truncation). Every highlight and quote uses half-open UTF-16 `[start, end)` offsets.
-- **Deterministic client-side analysis:** The local engine makes no remote calls. Uses `Intl.Segmenter` with a conservative line/punctuation fallback (`src/adapters/segmentation.ts`) and four modular rule families (`polarity`, `scope`, `time`, `ownership`) driven by Zod-validated profiles (`general.json`, `website.json`).
-- **Safety-first commitments:** Every automated suggestion starts `pending`. Explicit exclusions (e.g., *"No online ordering at launch"*) are routed strictly to **Out of scope** and can never leak into the deliverable checklist. Missing fields carry a reason and **never** fabricate quotes.
-- **Human-in-the-loop review workbench:**
-  - Click any decision or quote chip to highlight the exact span and inspect its enclosing clause.
-  - Accept, reopen, mark unclear, toggle included ↔ excluded, dismiss (reversible), split combined items, or merge duplicates.
-  - Pair two competing statements (e.g., conflicting page counts or dates) and mark them **disputed** into one unclear decision.
-  - Manually highlight and tag missed phrases directly from the source.
-  - Edit wording inline (automatically clears approval so edits must be re-verified) and keep internal private notes that never export.
-- **Editable, reorderable client questions:** Fixed Round 2 category order (`scope → dependencies → timing → acceptance → preferences`), displays first 5 with toggle to show all, inline text editing, prompt hiding (underlying field remains visibly open in the brief), and keyboard-accessible **Up / Down** reordering.
-- **Single plain-text formatter & clipboard recovery:** `formatOutput()` produces byte-for-byte identical text for both the live preview and clipboard copy across 4 modes (**Brief + questions**, **Brief only**, **Checklist**, **Questions only**). If clipboard access is denied, a pre-selected plain-text `<textarea>` appears for manual copy (`Ctrl+C` / `Cmd+C`).
-- **Stale-source protection:** Editing the source after analysis marks outputs stale immediately and disables copying until you either **Cancel change** (restores the snapshot) or **Re-run review** (creates a fresh revision with all items reset to `pending`).
-
----
-
-## Privacy & Security Boundary
-
-- **Local only mode is 100% browser-side.** No message, note, or answer is sent anywhere, and nothing is written to `localStorage` / `sessionStorage`. The only thing that can be stored on your device is the opt-in draft described below.
-- **AI-assisted mode sends the pasted message** to `/api/analyze` and on to the first available provider. It only starts after you accept the consent dialog, and choosing "Keep it local" sends nothing. API keys exist only in server environment variables, never in the client bundle.
-- **No remote fonts or third-party assets.** Uses system fonts and an inline SVG favicon.
-- **Plain-text rendering only.** Pasted HTML markup (e.g., `<b>SALE</b>`) is rendered literally as escaped text; instruction-like prompt text is flagged (`PROMPT_INSTRUCTION_IGNORED`) and treated as untrusted content.
-- **Content Security Policy:** Configured in both [index.html](index.html) and [vercel.json](vercel.json) (`default-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `form-action 'none'`).
-- **Memory-only by default:** Drafts live only in the current browser tab. Refreshing loses unsaved work; a `beforeunload` warning and inline Clear confirmation protect against accidental loss.
-- **Opt-in draft recovery (off by default):** The **Save drafts on this device** checkbox stores one draft per browser profile in IndexedDB (database `briefready-drafts`). Nothing is written, and no database is created, before you tick it. Saved: the message, the analysed message, project type and version, review decisions with their evidence ranges, approved and edited wording, hidden questions, question overrides and order, output mode, possible-requirement prompts and ignored IDs. Never saved: private notes, AI consent, AI suggestions, undo history, keys or network state. Saves run 750 ms after the last change and "Saved on this device" appears only after the storage transaction completes. A draft expires 24 hours after the last successful save and is purged when the app opens. On reopening, BriefReady offers **Restore** or **Delete and start fresh** without showing any message text. Restore always opens a local review in a fresh session, with no consent and no AI call. If the profile version changed, only the message is restored, as an unreviewed draft. Corrupt records are rejected and removed. Unticking the box, deleting, or starting a new request cancels any pending save and deletes the record; if deletion fails, the app says the draft may still be on the device. If two tabs save, a tab that has not seen the newer draft asks before replacing it. If storage is unavailable, the review stays in memory and **Retry saving** is offered. Do not enable it on a shared or public computer.
-
----
-
-## Architecture & Module Boundaries
-
-Enforced via ESLint `no-restricted-imports` rules in [eslint.config.js](eslint.config.js):
-
-```text
-src/
-├── app/            App.tsx, ReviewProvider.tsx
-├── domain/         types.ts, evidence.ts, invariants.ts     (no UI, browser, or profile imports)
-├── profiles/       general.json, website.json, schema.ts    (Zod-validated bundled JSON)
-├── engine/         analyze.ts, segment.ts, tokenize.ts,
-│                   group.ts, classify.ts, gaps.ts
-│   └── rules/      polarity.ts, scope.ts, time.ts, ownership.ts
-├── review/         actions.ts, reducer.ts, selectors.ts     (pure state transitions, no React)
-├── outputs/        brief.ts, questions.ts, format.ts        (single formatter for preview + copy)
-├── features/       intake/, source/, decisions/, editor/, preview/
-├── adapters/       clipboard.ts, segmentation.ts, analysisClient.ts  (isolated browser capabilities)
-└── styles/         tokens.css, layout.css
-
-api/analyze.ts      Vercel serverless function (POST /api/analyze)
-server/ai/          config, policy, prompt, schema, router, providers/{groq,gemini,openrouter}
-shared/analysis.ts  request/response types shared by client and server
-
-tests/
-├── fixtures/       requests.json (30 synthetic BR-01..BR-30 cases), profiles/invalid.json
-├── unit/           rules/engine.test.ts, review/reducer.test.ts, server/router.test.ts
-├── integration/    flow, score, evidence, hybrid, qa_blockers, qa_round2_p0, qa_round2_p1, qa_round2_p2
-└── e2e/            journey, recovery, privacy, assisted (.spec.ts)
-
-docs/               architecture.md, evaluation.md, changes.md
-.github/workflows/  ci.yml
-```
-
-See [docs/architecture.md](docs/architecture.md), [docs/evaluation.md](docs/evaluation.md), and [docs/changes.md](docs/changes.md) for deeper technical notes.
-
----
-
-## Getting Started
-
-**Prerequisites:** Node.js `>= 20` (pinned to `24` in `.nvmrc`) and npm.
+## Verify the build
 
 ```bash
-npm install
-npm run dev         # Vite dev server (http://127.0.0.1:5173), Local only mode
-```
-
-Plain `npm run dev` serves only the static app. It has **no `/api/analyze` route**, so AI-assisted mode falls back to the local review there. To exercise the AI endpoint locally, run the app through the Vercel function runtime:
-
-```bash
-cp .env.example .env.local     # then fill in at least one provider key; never commit this file
-npx vercel dev                 # serves the app and api/analyze.ts together
-```
-
-### Environment variables (server only, names only)
-
-Defined in [.env.example](.env.example) and read by [server/ai/config.ts](server/ai/config.ts). Set them in `.env.local` for `vercel dev`, or in the Vercel project settings for deployments. Never prefix them with `VITE_` and never commit values.
-
-| Name | Purpose |
-| --- | --- |
-| `GROQ_API_KEY`, `GROQ_MODEL` | Groq credentials and model (the model has a default in `.env.example`) |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini credentials and model (the model has a default in `.env.example`) |
-| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | OpenRouter credentials and model (the model has no default; both are required to enable it) |
-| `ALLOWED_ORIGIN` | Comma-separated origins allowed to call `/api/analyze`; empty means same host only |
-| `DAILY_AI_REQUEST_CAP` | Per-instance daily request cap (default `200`) |
-
-A provider is enabled only when both its key and model are set. With none enabled, the endpoint reports `unconfigured` and the app continues locally.
-
-### Provider order
-
-The router tries enabled providers one at a time in a fixed order: **Groq, then Gemini, then OpenRouter**. A provider that fails recoverably (timeout, 5xx, 429) is skipped and the next one is tried. Refusals and policy blocks stop the chain. Per-provider budgets are 4 s, 4 s, and 3 s inside a 12 s server deadline.
-
-### Known limitation: in-memory quotas
-
-The daily cap and provider cooldowns live in process memory (`server/ai/policy.ts`). Each serverless instance counts separately and counters reset on cold start, so they are defense in depth only. Use Vercel WAF rate limiting and provider-side quotas for real limits. No shared store is implemented.
-
-The daily allowance is charged once, right before the first real provider attempt. Requests that only meet provider cooldowns make no provider calls, do not consume allowance, and return a temporary `rate_limited` state (`PROVIDERS_COOLING_DOWN`). If a provider returns claims whose quotes are not verbatim in the source (and no gaps), the router tries the next provider; the browser still re-verifies every quote.
-
-### Available Scripts
-
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Start Vite dev server with hot reload (no `/api/analyze`) |
-| `npm run typecheck` | Strict TypeScript check of the client (`tsc --noEmit`) |
-| `npm run typecheck:server` | Strict TypeScript check of `api/`, `server/`, `shared/` |
-| `npm run lint` | ESLint including architectural import-boundary rules |
-| `npm test` | Vitest unit and integration tests |
-| `npm run test:watch` | Vitest in watch mode |
-| `npm run build` | Typecheck client and server, then build `dist/` |
-| `npm run preview` | Serve `dist/` on `http://127.0.0.1:4173` |
-| `npm run test:e2e` | Playwright tests against the production preview build |
-| `npm run perf` | Benchmark (median and p95, work counts); run it alone |
-
-First run of the browser tests:
-
-```bash
+npm run lint
+npm test
+npm run build
 npx playwright install chromium
 npm run test:e2e
+npm run perf
 ```
 
-CI runs: `npm ci`, lint, typecheck, typecheck:server, test, build, then Playwright (see [.github/workflows/ci.yml](.github/workflows/ci.yml)).
+The build checks both frontend and server TypeScript. Vitest exercises the rules and review state, Playwright covers browser workflows, and the performance suite measures local processing. The [30 sample requests](tests/fixtures/requests.json) make the expected evidence and missing topics inspectable.
+
+[Evaluation notes](docs/evaluation.md) · [Design decisions](docs/changes.md) · [CI workflow](.github/workflows/ci.yml)
 
 ---
 
-## Verification Summary (Round 2 reliability release)
+Built by **Yash Amul Dedhia** · Team Haridas · BuildWithBold Hackathon
 
-- **Vitest (`npm test`):** 471 tests in 34 files, including the 30-fixture benchmark, the golden analysis snapshot, the restaurant acceptance scenario (Website and General), the readiness review & correction regressions, the Client Response Simulator tests, and the QA regression files.
-- **Playwright (`npm run test:e2e`):** 48 tests in 13 spec files (chromium), including consent and fallback flows, draft recovery, coverage, grouped questions, café follow-up/withdrawal, vague website prompts, Client Response Simulator journeys, 320 and 390 px layout and dialog focus.
-- **Performance (`npm run perf`):** every benchmark case is far inside the targets (under 100 ms ordinary analysis, under 300 ms stress, review interactive within 500 ms). Numbers are in [docs/changes.md](docs/changes.md).
-- **Lint, `typecheck`, `typecheck:server`, `build`:** all pass.
-
----
-
-## Known Limitations & Deferred Work
-
-- Automatic rules target short English general-project and website requests; mixed-language or complex prose discloses limited coverage and remains fully taggable manually.
-- Drafts live only in the current tab unless you opt in to saving on this device (IndexedDB, 24 hours, one draft per browser profile). There is no server storage and no `localStorage` copy. A restored draft keeps the 24-hour window from its next save, and private notes are not recoverable.
-- AI quota and cooldown state is per serverless instance (see above).
-- A date earlier than today raises a nonblocking `PAST_DATE` warning; it never blocks a historical brief. The warning appears in the source pane only; the brief and copied text carry no marker.
-- Conflict questions (an item both included and excluded) are generated at export time, so they cannot be edited, hidden or reordered; resolve the conflicting rows instead.
-- Source edits trigger a full re-check (all approvals reset to `pending`).
-
-Deferred (reasons in [docs/changes.md](docs/changes.md)): longer AI timeouts and output-token experiments (no real provider data), a side-by-side resolver for competing values, restoring another tab's newer draft in place, multiple saved drafts, and non-English feature phrases.
-
----
-
-## Credits
-
-Team Haridas · Yash Amul Dedhia · BuildWithBold Hackathon (Round 2).
+[**Try BriefReady with your own request ↗**](https://briefready-sigma-nine.vercel.app/)
