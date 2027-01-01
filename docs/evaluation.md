@@ -1,6 +1,6 @@
 # Evaluation & Verification Notes (Hybrid Round 2)
 
-Current totals: 452 Vitest tests in 33 files (`npm test`) and 46 Playwright tests in 12 specs (`npm run test:e2e`). Performance numbers against the targets are in `docs/changes.md` (FEAT-007 section); `npm run perf` regenerates them and `PERF_OUT=<file>` saves the tables.
+Current totals: 471 Vitest tests in 34 files (`npm test`) and 48 Playwright tests in 13 specs (`npm run test:e2e`). Performance numbers against the targets are in `docs/changes.md` (FEAT-007 section); `npm run perf` regenerates them and `PERF_OUT=<file>` saves the tables.
 
 ## Test Suites
 

@@ -712,6 +712,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -727,7 +765,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-7",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -766,9 +804,9 @@
     "decisionIds": [
      "d-1-4"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -777,6 +815,30 @@
     "id": "d-1-5",
     "decisionIds": [
      "d-1-5"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -891,6 +953,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "ownership",
       "subject": "menu",
       "phase": "launch"
@@ -906,7 +1006,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-7",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -925,7 +1025,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-6",
+    "id": "d-1-8",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -964,9 +1064,9 @@
     "decisionIds": [
      "d-1-4"
     ],
-    "category": "dependencies",
-    "text": "Who will supply the menu and prices?",
-    "generatedText": "Who will supply the menu and prices?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -976,9 +1076,9 @@
     "decisionIds": [
      "d-1-5"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -987,6 +1087,30 @@
     "id": "d-1-6",
     "decisionIds": [
      "d-1-6"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the menu and prices?",
+    "generatedText": "Who will supply the menu and prices?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-8",
+    "decisionIds": [
+     "d-1-8"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -1077,6 +1201,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -1092,7 +1254,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-6",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -1131,9 +1293,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -1142,6 +1304,30 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -1545,6 +1731,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-7",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -1560,7 +1784,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-6",
+    "id": "d-1-8",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -1611,9 +1835,9 @@
     "decisionIds": [
      "d-1-5"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -1622,6 +1846,30 @@
     "id": "d-1-6",
     "decisionIds": [
      "d-1-6"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-8",
+    "decisionIds": [
+     "d-1-8"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -1866,6 +2114,63 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-7",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "acceptance",
       "subject": "project",
       "phase": "launch"
@@ -1900,6 +2205,42 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -2715,6 +3056,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -2730,7 +3109,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-7",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -2769,9 +3148,9 @@
     "decisionIds": [
      "d-1-4"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -2780,6 +3159,30 @@
     "id": "d-1-5",
     "decisionIds": [
      "d-1-5"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -2870,6 +3273,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -2885,7 +3326,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-6",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -2924,9 +3365,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -2935,6 +3376,30 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -3039,6 +3504,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -3054,7 +3557,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-7",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -3093,9 +3596,9 @@
     "decisionIds": [
      "d-1-4"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -3104,6 +3607,30 @@
     "id": "d-1-5",
     "decisionIds": [
      "d-1-5"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -3651,6 +4178,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -3666,7 +4231,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-6",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -3705,9 +4270,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -3716,6 +4281,30 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -4156,6 +4745,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -4171,7 +4798,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-7",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -4210,9 +4837,9 @@
     "decisionIds": [
      "d-1-4"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -4221,6 +4848,30 @@
     "id": "d-1-5",
     "decisionIds": [
      "d-1-5"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -4306,6 +4957,25 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -4321,7 +4991,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-5",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -4348,9 +5018,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -4359,6 +5029,18 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -4436,6 +5118,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -4451,7 +5171,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-6",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -4510,9 +5230,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -4521,6 +5241,30 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -5051,6 +5795,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -5066,7 +5848,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-6",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -5093,9 +5875,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -5104,6 +5886,30 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -5194,6 +6000,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -5209,7 +6053,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-6",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -5236,9 +6080,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -5247,6 +6091,30 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -5388,6 +6256,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-7",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -5403,7 +6309,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-6",
+    "id": "d-1-8",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -5442,9 +6348,9 @@
     "decisionIds": [
      "d-1-5"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -5453,6 +6359,30 @@
     "id": "d-1-6",
     "decisionIds": [
      "d-1-6"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-8",
+    "decisionIds": [
+     "d-1-8"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -5543,6 +6473,63 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -5558,7 +6545,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-7",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -5597,9 +6584,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -5608,6 +6595,42 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -5938,6 +6961,63 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -5953,7 +7033,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-7",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -5992,9 +7072,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -6003,6 +7083,42 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -6130,6 +7246,63 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-7",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -6145,7 +7318,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-8",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -6172,9 +7345,9 @@
     "decisionIds": [
      "d-1-4"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -6183,6 +7356,42 @@
     "id": "d-1-5",
     "decisionIds": [
      "d-1-5"
+    ],
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-8",
+    "decisionIds": [
+     "d-1-8"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -6268,6 +7477,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -6283,7 +7530,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-6",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -6310,9 +7557,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -6321,6 +7568,30 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -6475,6 +7746,63 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-7",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-8",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -6490,7 +7818,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-6",
+    "id": "d-1-9",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -6529,9 +7857,9 @@
     "decisionIds": [
      "d-1-5"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -6540,6 +7868,42 @@
     "id": "d-1-6",
     "decisionIds": [
      "d-1-6"
+    ],
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-8",
+    "decisionIds": [
+     "d-1-8"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-9",
+    "decisionIds": [
+     "d-1-9"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -6625,6 +7989,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -6640,7 +8042,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-6",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -6667,9 +8069,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -6678,6 +8080,30 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -6769,6 +8195,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -6784,7 +8248,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-7",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -6835,9 +8299,9 @@
     "decisionIds": [
      "d-1-4"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -6846,6 +8310,30 @@
     "id": "d-1-5",
     "decisionIds": [
      "d-1-5"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -6936,6 +8424,63 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -6951,7 +8496,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-7",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -6978,9 +8523,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -6989,6 +8534,42 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -7116,6 +8697,63 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "visitor_action",
+      "subject": "launch_actions",
+      "phase": "launch"
+     },
+     "reason": "No essential visitor actions or features were specified for launch.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "What must visitors be able to do at launch?"
+    },
+    "review": "pending",
+    "sourceOrder": 100004,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-7",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -7131,7 +8769,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-8",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -7171,9 +8809,9 @@
     "decisionIds": [
      "d-1-4"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -7182,6 +8820,42 @@
     "id": "d-1-5",
     "decisionIds": [
      "d-1-5"
+    ],
+    "category": "scope",
+    "text": "What must visitors be able to do at launch?",
+    "generatedText": "What must visitors be able to do at launch?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-8",
+    "decisionIds": [
+     "d-1-8"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -7305,6 +8979,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-6",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -7320,7 +9032,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-5",
+    "id": "d-1-7",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -7356,9 +9068,9 @@
     "decisionIds": [
      "d-1-4"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -7367,6 +9079,30 @@
     "id": "d-1-5",
     "decisionIds": [
      "d-1-5"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-7",
+    "decisionIds": [
+     "d-1-7"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -8010,6 +9746,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-9",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-10",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "ownership",
       "subject": "menu",
       "phase": "launch"
@@ -8025,7 +9799,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-9",
+    "id": "d-1-11",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -8044,7 +9818,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-10",
+    "id": "d-1-12",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -8083,9 +9857,9 @@
     "decisionIds": [
      "d-1-8"
     ],
-    "category": "dependencies",
-    "text": "Who will supply the menu and prices?",
-    "generatedText": "Who will supply the menu and prices?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -8095,9 +9869,9 @@
     "decisionIds": [
      "d-1-9"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -8106,6 +9880,30 @@
     "id": "d-1-10",
     "decisionIds": [
      "d-1-10"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the menu and prices?",
+    "generatedText": "Who will supply the menu and prices?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-11",
+    "decisionIds": [
+     "d-1-11"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-12",
+    "decisionIds": [
+     "d-1-12"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -8858,6 +10656,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -8873,7 +10709,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-6",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -8900,9 +10736,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -8911,6 +10747,30 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",
@@ -9342,6 +11202,44 @@
     "finding": {
      "kind": "missing",
      "topic": {
+      "field": "page_scope",
+      "subject": "page_structure",
+      "phase": "launch"
+     },
+     "reason": "Page scope (single page vs multi-page and essential pages) was not stated.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Is this a single page or a multi-page site, and which pages are essential?"
+    },
+    "review": "pending",
+    "sourceOrder": 100002,
+    "category": "scope",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-4",
+    "finding": {
+     "kind": "missing",
+     "topic": {
+      "field": "ownership",
+      "subject": "content",
+      "phase": "launch"
+     },
+     "reason": "No owner was named to supply the final copy and images.",
+     "reasonCode": "PROFILE_REQUIRED_GAP",
+     "questionTemplate": "Who will supply the final copy and images?"
+    },
+    "review": "pending",
+    "sourceOrder": 100005,
+    "category": "dependencies",
+    "origin": "auto",
+    "spanQuotes": []
+   },
+   {
+    "id": "d-1-5",
+    "finding": {
+     "kind": "missing",
+     "topic": {
       "field": "date",
       "subject": "launch",
       "phase": "launch"
@@ -9357,7 +11255,7 @@
     "spanQuotes": []
    },
    {
-    "id": "d-1-4",
+    "id": "d-1-6",
     "finding": {
      "kind": "missing",
      "topic": {
@@ -9396,9 +11294,9 @@
     "decisionIds": [
      "d-1-3"
     ],
-    "category": "timing",
-    "text": "Which date should the site go live?",
-    "generatedText": "Which date should the site go live?",
+    "category": "scope",
+    "text": "Is this a single page or a multi-page site, and which pages are essential?",
+    "generatedText": "Is this a single page or a multi-page site, and which pages are essential?",
     "hidden": false,
     "conflict": false,
     "overlap": false
@@ -9407,6 +11305,30 @@
     "id": "d-1-4",
     "decisionIds": [
      "d-1-4"
+    ],
+    "category": "dependencies",
+    "text": "Who will supply the final copy and images?",
+    "generatedText": "Who will supply the final copy and images?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-5",
+    "decisionIds": [
+     "d-1-5"
+    ],
+    "category": "timing",
+    "text": "Which date should the site go live?",
+    "generatedText": "Which date should the site go live?",
+    "hidden": false,
+    "conflict": false,
+    "overlap": false
+   },
+   {
+    "id": "d-1-6",
+    "decisionIds": [
+     "d-1-6"
     ],
     "category": "acceptance",
     "text": "What will you check before approving it?",

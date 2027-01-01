@@ -182,4 +182,138 @@ describe('Round 2 readiness review regressions', () => {
       expect(questions).toHaveLength(0);
     });
   });
+
+  describe('7. Four correctness fixes (W1, W2, N1, N2, R1, G1, G2 and controls)', () => {
+    it('W1: "That launch date is no longer valid." withdraws the date without an exclusion', () => {
+      const { state } = analyzeAndAcceptAll(
+        'Build a website. Launch on 12 March 2027. That launch date is no longer valid.',
+      );
+      const brief = formatOutput(state, 'brief').text;
+      const checklist = formatOutput(state, 'checklist').text;
+      const qs = deriveQuestions(state).map((q) => q.text);
+
+      expect(brief).not.toMatch(/Confirmed details[\s\S]*12 March 2027/);
+      expect(brief).not.toMatch(/Out of scope[\s\S]*no longer valid/i);
+      expect(checklist).not.toMatch(/Out of scope[\s\S]*no longer valid/i);
+      expect(qs.filter((q) => /which date|go live|12 March/i.test(q))).toHaveLength(1);
+    });
+
+    it('W2: "The budget is now on hold." blocks the amount and asks whether it still applies', () => {
+      const { state } = analyzeAndAcceptAll('Build a website. Budget ₹50,000. The budget is now on hold.');
+      const brief = formatOutput(state, 'brief').text;
+      const qs = deriveQuestions(state).map((q) => q.text);
+
+      expect(brief).not.toMatch(/Confirmed details[\s\S]*₹50,000/);
+      expect(brief).not.toMatch(/Out of scope[\s\S]*on hold/i);
+      expect(qs.some((q) => /budget/i.test(q) && /hold|still appl/i.test(q))).toBe(true);
+    });
+
+    it('N1: "Do not remove login." keeps one login task with no removal question or exclusion', () => {
+      const { state } = analyzeAndAcceptAll('Build a website. Add login. Do not remove login.');
+      const checklist = formatOutput(state, 'checklist').text;
+      const tasks = checklist.split('Out of scope')[0] ?? '';
+      const outOfScope = checklist.split('Out of scope')[1] ?? '';
+      const qs = deriveQuestions(state).map((q) => q.text);
+
+      expect(tasks.toLowerCase()).toContain('- [ ] login');
+      expect(outOfScope.toLowerCase()).not.toContain('login');
+      expect(qs.some((q) => /login/i.test(q))).toBe(false);
+    });
+
+    it('N2: "Do not cancel the launch date." preserves the date with no withdrawal prompt', () => {
+      const { state } = analyzeAndAcceptAll('Build a website. Launch on 12 March 2027. Do not cancel the launch date.');
+      const brief = formatOutput(state, 'brief').text;
+      const qs = deriveQuestions(state).map((q) => q.text);
+
+      expect(brief).toContain('Launch: 12 March 2027');
+      expect(brief.toLowerCase()).not.toContain('launch date: to be confirmed');
+      expect(qs.some((q) => /withdrew|which date/i.test(q))).toBe(false);
+    });
+
+    it('R1: "Launch on 12 March 2027. Ignore that date. Launch on 22 March 2027." confirms only 22 March', () => {
+      const { state } = analyzeAndAcceptAll(
+        'Build a website. Launch on 12 March 2027. Ignore that date. Launch on 22 March 2027.',
+      );
+      const brief = formatOutput(state, 'brief').text;
+      const qs = deriveQuestions(state).map((q) => q.text);
+
+      expect(brief).toContain('Launch: 22 March 2027');
+      expect(brief).not.toMatch(/Confirmed details[\s\S]*12 March 2027/);
+      expect(brief.toLowerCase()).not.toContain('launch date: to be confirmed');
+      expect(qs.some((q) => /date|go live|12 March/i.test(q))).toBe(false);
+    });
+
+    it('control: "Don\'t remove login, but remove payments." affects only payments', () => {
+      const { state } = analyzeAndAcceptAll(
+        'Build a website. Add login and payments. Don\'t remove login, but remove payments.',
+      );
+      const tasks = formatOutput(state, 'checklist').text.split('Out of scope')[0] ?? '';
+      const qs = deriveQuestions(state).map((q) => q.text);
+
+      expect(tasks.toLowerCase()).toContain('- [ ] login');
+      expect(tasks.toLowerCase()).not.toContain('payments');
+      expect(qs.some((q) => /payments/i.test(q))).toBe(true);
+    });
+
+    it('control: "The discount is no longer valid." cannot cancel a launch date', () => {
+      const { state } = analyzeAndAcceptAll(
+        'Build a website. Launch on 12 March 2027. The discount is no longer valid.',
+      );
+      const brief = formatOutput(state, 'brief').text;
+      expect(brief).toContain('Launch: 12 March 2027');
+    });
+
+    it('control: "Remove login in phase two." cannot remove the launch task', () => {
+      const { state } = analyzeAndAcceptAll('Build a website. Add login at launch. Remove login in phase two.');
+      const tasks = formatOutput(state, 'checklist').text.split('Out of scope')[0] ?? '';
+      expect(tasks.toLowerCase()).toContain('- [ ] login');
+    });
+
+    it('control: "Ignore the photos date." reopens only the photos deadline', () => {
+      const { state } = analyzeAndAcceptAll(
+        'Build a website. Launch on 12 March 2027. Photos due on 8 March 2027. Ignore the photos date.',
+      );
+      const brief = formatOutput(state, 'brief').text;
+      const qs = deriveQuestions(state).map((q) => q.text);
+
+      expect(brief).toContain('Launch: 12 March 2027');
+      expect(brief).not.toMatch(/Confirmed details[\s\S]*8 March 2027/);
+      expect(qs.some((q) => /photos/i.test(q) && /8 March 2027/.test(q))).toBe(true);
+    });
+
+    it('G1: "Build a website. Launch on 12 March 2027." asks scope questions without re-asking launch date', () => {
+      const { state } = analyzeAndAcceptAll('Build a website. Launch on 12 March 2027.');
+      const qs = deriveQuestions(state).map((q) => q.text);
+
+      expect(qs).toContain('Is this a single page or a multi-page site, and which pages are essential?');
+      expect(qs).toContain('What must visitors be able to do at launch?');
+      expect(qs).toContain('Who will supply the final copy and images?');
+      expect(qs.some((q) => /which date|launch date/i.test(q))).toBe(false);
+    });
+
+    it('G2: "Build a website. Budget ₹50,000." keeps all three scope questions and asks about timing', () => {
+      const { state } = analyzeAndAcceptAll('Build a website. Budget ₹50,000.');
+      const qs = deriveQuestions(state).map((q) => q.text);
+
+      expect(qs).toContain('Is this a single page or a multi-page site, and which pages are essential?');
+      expect(qs).toContain('What must visitors be able to do at launch?');
+      expect(qs).toContain('Who will supply the final copy and images?');
+      expect(qs.some((q) => /date|go live/i.test(q))).toBe(true);
+    });
+
+    it('control: focused change "Fix the contact form on our existing website." skips full-site discovery', () => {
+      const { state } = analyzeAndAcceptAll('Fix the contact form on our existing website.');
+      const qs = deriveQuestions(state).map((q) => q.text);
+
+      expect(qs).not.toContain('Is this a single page or a multi-page site, and which pages are essential?');
+      expect(qs).not.toContain('Who will supply the final copy and images?');
+    });
+
+    it('control: complete one-page website produces zero questions', () => {
+      const { state } = analyzeAndAcceptAll(
+        'Build a one-page website with a contact form. We will provide text and images. Launch on 12 March 2027. I will approve when the form works.',
+      );
+      expect(deriveQuestions(state)).toHaveLength(0);
+    });
+  });
 });

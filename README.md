@@ -159,8 +159,8 @@ CI runs: `npm ci`, lint, typecheck, typecheck:server, test, build, then Playwrig
 
 ## Verification Summary (Round 2 reliability release)
 
-- **Vitest (`npm test`):** 452 tests in 33 files, including the 30-fixture benchmark, the golden analysis snapshot, the restaurant acceptance scenario (Website and General), the readiness review regressions, and the QA regression files.
-- **Playwright (`npm run test:e2e`):** 46 tests in 12 spec files (chromium), including consent and fallback flows, draft recovery, coverage, grouped questions, café follow-up/withdrawal, vague website prompts, 320 and 390 px layout and dialog focus.
+- **Vitest (`npm test`):** 471 tests in 34 files, including the 30-fixture benchmark, the golden analysis snapshot, the restaurant acceptance scenario (Website and General), the readiness review & correction regressions, the Client Response Simulator tests, and the QA regression files.
+- **Playwright (`npm run test:e2e`):** 48 tests in 13 spec files (chromium), including consent and fallback flows, draft recovery, coverage, grouped questions, café follow-up/withdrawal, vague website prompts, Client Response Simulator journeys, 320 and 390 px layout and dialog focus.
 - **Performance (`npm run perf`):** every benchmark case is far inside the targets (under 100 ms ordinary analysis, under 300 ms stress, review interactive within 500 ms). Numbers are in [docs/changes.md](docs/changes.md).
 - **Lint, `typecheck`, `typecheck:server`, `build`:** all pass.
 

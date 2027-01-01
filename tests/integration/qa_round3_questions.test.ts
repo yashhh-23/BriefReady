@@ -42,21 +42,22 @@ describe('F4: grouped client question is the unit of hide, restore, edit and reo
     expect(dq.decisionIds.length).toBe(2);
   });
 
+  const PAGE_SCOPE_Q = 'Is this a single page or a multi-page site, and which pages are essential?';
+  const ACTION_Q = 'What must visitors be able to do at launch?';
+  const CONTENT_Q = 'Who will supply the final copy and images?';
+  const DATE_GAP = 'Which date should the site go live?';
+  const ACCEPT = 'What will you check before approving it?';
+
   it('map input: hide removes the question from every output, restore brings back exactly one', () => {
     let s = analyzeToState(MAP);
     const id = deriveQuestions(s).find((x) => x.text === MAP_Q)!.id;
-    expect(clip(s)).toBe(
-      ['Questions for the client', `1. ${MAP_Q}`, '2. Which date should the site go live?', '3. What will you check before approving it?'].join('\n'),
-    );
+    expect(deriveQuestions(s).map((q) => q.text)).toEqual([MAP_Q, PAGE_SCOPE_Q, ACTION_Q, CONTENT_Q, DATE_GAP, ACCEPT]);
 
     s = run(s, { type: 'HIDE_QUESTION', sessionId: 1, decisionId: id, hidden: true });
     for (const mode of ['questions', 'combined'] as const) {
       expect(formatOutput(s, mode).text).not.toContain('includes and excludes');
     }
-    expect(clip(s)).toBe(
-      ['Questions for the client', '1. Which date should the site go live?', '2. What will you check before approving it?'].join('\n'),
-    );
-    expect(deriveQuestions(s).map((q) => q.text)).not.toContain(MAP_Q);
+    expect(deriveQuestions(s).map((q) => q.text)).toEqual([PAGE_SCOPE_Q, ACTION_Q, CONTENT_Q, DATE_GAP, ACCEPT]);
     expect(deriveHiddenQuestions(s)).toHaveLength(1);
     // The unresolved requirement stays visible in the review and brief.
     expect(formatOutput(s, 'brief').text).toContain('- map: To be confirmed');
@@ -69,48 +70,59 @@ describe('F4: grouped client question is the unit of hide, restore, edit and reo
 
   it('map input: editing to a new prompt then reordering never re-adds the original or siblings', () => {
     let s = analyzeToState(MAP);
-    const id = deriveQuestions(s)[0]!.id;
+    const id = deriveQuestions(s).find((x) => x.text === MAP_Q)!.id;
     s = run(s, { type: 'EDIT_QUESTION', sessionId: 1, decisionId: id, text: 'Which version is correct?' });
-    expect(clip(s)).toBe(
-      ['Questions for the client', '1. Which version is correct?', '2. Which date should the site go live?', '3. What will you check before approving it?'].join('\n'),
-    );
+    expect(deriveQuestions(s).map((q) => q.text)).toEqual([
+      'Which version is correct?',
+      PAGE_SCOPE_Q,
+      ACTION_Q,
+      CONTENT_Q,
+      DATE_GAP,
+      ACCEPT,
+    ]);
     s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: id, direction: 'down' });
-    expect(clip(s)).toBe(
-      ['Questions for the client', '1. Which date should the site go live?', '2. Which version is correct?', '3. What will you check before approving it?'].join('\n'),
-    );
+    expect(deriveQuestions(s).map((q) => q.text)).toEqual([
+      PAGE_SCOPE_Q,
+      'Which version is correct?',
+      ACTION_Q,
+      CONTENT_Q,
+      DATE_GAP,
+      ACCEPT,
+    ]);
     expect(clip(s, 'combined')).not.toContain('includes and excludes');
     expect(clip(s).match(/Which version is correct\?/g)).toHaveLength(1);
   });
 
   it('date input: hide removes both date versions, restore returns exactly one', () => {
     let s = analyzeToState(DATES);
-    const id = deriveQuestions(s)[0]!.id;
-    expect(clip(s)).toBe(['Questions for the client', `1. ${DATE_Q}`, '2. What will you check before approving it?'].join('\n'));
+    const id = deriveQuestions(s).find((x) => x.text === DATE_Q)!.id;
+    expect(deriveQuestions(s).map((q) => q.text)).toEqual([PAGE_SCOPE_Q, ACTION_Q, CONTENT_Q, DATE_Q, ACCEPT]);
 
     s = run(s, { type: 'HIDE_QUESTION', sessionId: 1, decisionId: id, hidden: true });
-    expect(clip(s)).toBe(['Questions for the client', '1. What will you check before approving it?'].join('\n'));
+    expect(deriveQuestions(s).map((q) => q.text)).toEqual([PAGE_SCOPE_Q, ACTION_Q, CONTENT_Q, ACCEPT]);
     expect(clip(s, 'combined')).not.toMatch(/Should launch use|7 May 2027|3 May 2027\?/);
     expect(formatOutput(s, 'brief').text).toContain('- launch date: To be confirmed');
 
     s = run(s, { type: 'HIDE_QUESTION', sessionId: 1, decisionId: id, hidden: false });
-    expect(clip(s)).toBe(['Questions for the client', `1. ${DATE_Q}`, '2. What will you check before approving it?'].join('\n'));
+    expect(deriveQuestions(s).map((q) => q.text)).toEqual([PAGE_SCOPE_Q, ACTION_Q, CONTENT_Q, DATE_Q, ACCEPT]);
   });
 
   it('date input: editing the combined question leaves no second date prompt, also after reorder', () => {
     let s = analyzeToState(DATES);
-    const id = deriveQuestions(s)[0]!.id;
+    const id = deriveQuestions(s).find((x) => x.text === DATE_Q)!.id;
     s = run(s, { type: 'EDIT_QUESTION', sessionId: 1, decisionId: id, text: 'Which version is correct?' });
     s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: id, direction: 'down' });
-    expect(clip(s)).toBe(
-      ['Questions for the client', '1. What will you check before approving it?', '2. Which version is correct?'].join('\n'),
-    );
+    expect(deriveQuestions(s).map((q) => q.text)).toEqual([
+      PAGE_SCOPE_Q,
+      ACTION_Q,
+      CONTENT_Q,
+      ACCEPT,
+      'Which version is correct?',
+    ]);
     expect(clip(s, 'combined')).not.toMatch(/Should launch use|Which date applies/);
-    expect(deriveQuestions(s).map((q) => q.text)).toEqual(['What will you check before approving it?', 'Which version is correct?']);
   });
 
   const texts = (s: ReviewState) => deriveQuestions(s).map((q) => q.text);
-  const DATE_GAP = 'Which date should the site go live?';
-  const ACCEPT = 'What will you check before approving it?';
 
   it('moves a gap question past a conflict group in the middle of the list', () => {
     let s = analyzeToState(MAP);
@@ -118,13 +130,11 @@ describe('F4: grouped client question is the unit of hide, restore, edit and reo
     const mapId = qs.find((x) => x.text === MAP_Q)!.id;
     const acceptId = qs.find((x) => x.text === ACCEPT)!.id;
     s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: mapId, direction: 'down' });
-    expect(texts(s)).toEqual([DATE_GAP, MAP_Q, ACCEPT]);
+    expect(texts(s)).toEqual([PAGE_SCOPE_Q, MAP_Q, ACTION_Q, CONTENT_Q, DATE_GAP, ACCEPT]);
     s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: acceptId, direction: 'up' });
-    expect(texts(s)).toEqual([DATE_GAP, ACCEPT, MAP_Q]);
-    s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: acceptId, direction: 'up' });
-    expect(texts(s)).toEqual([ACCEPT, DATE_GAP, MAP_Q]);
+    expect(texts(s)).toEqual([PAGE_SCOPE_Q, MAP_Q, ACTION_Q, CONTENT_Q, ACCEPT, DATE_GAP]);
     s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: acceptId, direction: 'down' });
-    expect(texts(s)).toEqual([DATE_GAP, ACCEPT, MAP_Q]);
+    expect(texts(s)).toEqual([PAGE_SCOPE_Q, MAP_Q, ACTION_Q, CONTENT_Q, DATE_GAP, ACCEPT]);
     expect(clip(s).match(/includes and excludes/g)).toHaveLength(1);
   });
 
@@ -132,15 +142,17 @@ describe('F4: grouped client question is the unit of hide, restore, edit and reo
     let s = analyzeToState(MAP);
     const mapId = deriveQuestions(s).find((x) => x.text === MAP_Q)!.id;
     s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: mapId, direction: 'down' });
-    expect(texts(s)).toEqual([DATE_GAP, MAP_Q, ACCEPT]);
+    expect(texts(s)).toEqual([PAGE_SCOPE_Q, MAP_Q, ACTION_Q, CONTENT_Q, DATE_GAP, ACCEPT]);
 
     s = run(s, { type: 'HIDE_QUESTION', sessionId: 1, decisionId: mapId, hidden: true });
-    expect(texts(s)).toEqual([DATE_GAP, ACCEPT]);
+    expect(texts(s)).toEqual([PAGE_SCOPE_Q, ACTION_Q, CONTENT_Q, DATE_GAP, ACCEPT]);
     expect(clip(s)).not.toContain('includes and excludes');
 
     s = run(s, { type: 'HIDE_QUESTION', sessionId: 1, decisionId: mapId, hidden: false });
-    expect(texts(s)).toEqual([DATE_GAP, MAP_Q, ACCEPT]);
-    expect(clip(s)).toBe(['Questions for the client', `1. ${DATE_GAP}`, `2. ${MAP_Q}`, `3. ${ACCEPT}`].join('\n'));
+    expect(texts(s)).toEqual([PAGE_SCOPE_Q, MAP_Q, ACTION_Q, CONTENT_Q, DATE_GAP, ACCEPT]);
+    expect(clip(s)).toBe(
+      ['Questions for the client', `1. ${PAGE_SCOPE_Q}`, `2. ${MAP_Q}`, `3. ${ACTION_Q}`, `4. ${CONTENT_Q}`, `5. ${DATE_GAP}`, `6. ${ACCEPT}`].join('\n'),
+    );
   });
 });
 
@@ -208,8 +220,25 @@ describe('FEAT-003: related questions combine into one group with stable identit
     const id = deriveQuestions(s)[0]!.id;
     expect(deriveQuestions(s)[0]!.text).toBe(PAGES_Q);
     s = run(s, { type: 'MOVE_QUESTION', sessionId: 1, decisionId: id, direction: 'down' });
-    expect(texts(s)).toEqual([GAP_PAGES, PAGES_Q, DATE_GAP, ACCEPT]);
-    expect(clip(s)).toBe(['Questions for the client', `1. ${GAP_PAGES}`, `2. ${PAGES_Q}`, `3. ${DATE_GAP}`, `4. ${ACCEPT}`].join('\n'));
+    expect(texts(s)).toEqual([
+      GAP_PAGES,
+      PAGES_Q,
+      'What must visitors be able to do at launch?',
+      'Who will supply the final copy and images?',
+      DATE_GAP,
+      ACCEPT,
+    ]);
+    expect(clip(s)).toBe(
+      [
+        'Questions for the client',
+        `1. ${GAP_PAGES}`,
+        `2. ${PAGES_Q}`,
+        '3. What must visitors be able to do at launch?',
+        '4. Who will supply the final copy and images?',
+        `5. ${DATE_GAP}`,
+        `6. ${ACCEPT}`,
+      ].join('\n'),
+    );
   });
 
   it('competing budgets in one currency combine into one question', () => {
