@@ -144,7 +144,9 @@ export function formatTopicLabel(decision: Decision): string {
   if (field === 'acceptance') return 'acceptance criteria';
   if (field === 'deliverable' && subject === 'project') return 'deliverable';
   if (field === 'page_scope') return 'page list';
+  if (field === 'file_format') return `${subject} file formats`;
   if (field === 'budget' && subject === 'currency') return 'budget currency';
+  if (field === 'budget' && subject === 'project') return 'budget';
   if (field === 'page_count') return 'page count';
   if (decision.editedValue) return decision.editedValue;
   if (decision.finding.kind === 'confirmed') return decision.finding.value;
