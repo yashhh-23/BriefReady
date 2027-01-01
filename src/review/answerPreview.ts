@@ -110,7 +110,13 @@ export function buildAnswerPreview(
 
   const replyCheck = validateSourceInput(replyText);
   if (!replyCheck.ok) {
-    return { ok: false, error: replyCheck.message ?? 'Please enter a valid client reply.' };
+    const msg = replyCheck.message ?? '';
+    return {
+      ok: false,
+      error: msg.includes('client request')
+        ? 'Please enter a client answer with visible text before previewing.'
+        : msg || 'Please enter a valid client answer.',
+    };
   }
 
   const combinedSource = `${state.analyzedSource}${REPLY_SEPARATOR}${replyText}`;
